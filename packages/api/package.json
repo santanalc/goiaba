@@ -1,0 +1,8 @@
+{
+  "name": "@goiaba/api",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts", "./campos": "./src/campos.ts" },
+  "dependencies": { "@goiaba/db": "workspace:*", "@goiaba/regras": "workspace:*", "@orpc/server": "^1.17.4", "drizzle-orm": "0.45.4", "zod": "^4.6.7" },
+  "devDependencies": { "@types/node": "^26.6.12" }
+}

@@ -1,0 +1,5 @@
+export * from './regras.ts'
+export * from './dia.ts'
+export * from './diario.ts'
+export * from './consultas.ts'
+export * from './duvidas.ts'

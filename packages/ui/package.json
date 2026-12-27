@@ -1,0 +1,8 @@
+{
+  "name": "@goiaba/ui",
+  "private": true,
+  "type": "module",
+  "exports": { "./globals.css": "./src/styles/globals.css", "./*": "./src/components/*.tsx" },
+  "dependencies": { "lucide-react": "^1.92.0", "react": "^19.3.1", "react-dom": "^19.3.1", "tailwindcss": "^4.3.5" },
+  "devDependencies": { "@types/react": "^19.3.4", "@types/react-dom": "^19.3.0" }
+}

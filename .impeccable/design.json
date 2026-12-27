@@ -1,0 +1,794 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-26T14:39:36Z",
+  "title": "Design System: Goiaba",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "Rosa Goiaba",
+        "canonical": "#c93169",
+        "tonalRamp": [
+          "oklch(15% 0.092 4)",
+          "oklch(26% 0.159 4)",
+          "oklch(38% 0.191 4)",
+          "oklch(50% 0.191 4)",
+          "oklch(62% 0.191 4)",
+          "oklch(74% 0.159 4)",
+          "oklch(85% 0.092 4)",
+          "oklch(95% 0.031 4)"
+        ]
+      },
+      "primary-dark": {
+        "role": "primary",
+        "displayName": "Rosa Goiaba (escuro)",
+        "canonical": "#f27da6",
+        "tonalRamp": [
+          "oklch(15% 0.072 359)",
+          "oklch(26% 0.124 359)",
+          "oklch(38% 0.149 359)",
+          "oklch(50% 0.149 359)",
+          "oklch(62% 0.149 359)",
+          "oklch(74% 0.124 359)",
+          "oklch(85% 0.072 359)",
+          "oklch(95% 0.024 359)"
+        ]
+      },
+      "primary-foreground": {
+        "role": "primary",
+        "displayName": "Primary foreground",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "oklch(15% 0.000 149)",
+          "oklch(26% 0.000 149)",
+          "oklch(38% 0.000 149)",
+          "oklch(50% 0.000 149)",
+          "oklch(62% 0.000 149)",
+          "oklch(74% 0.000 149)",
+          "oklch(85% 0.000 149)",
+          "oklch(95% 0.000 149)"
+        ]
+      },
+      "primary-foreground-dark": {
+        "role": "primary",
+        "displayName": "Primary foreground (escuro)",
+        "canonical": "#2a0c18",
+        "tonalRamp": [
+          "oklch(15% 0.025 358)",
+          "oklch(26% 0.044 358)",
+          "oklch(38% 0.052 358)",
+          "oklch(50% 0.052 358)",
+          "oklch(62% 0.052 358)",
+          "oklch(74% 0.044 358)",
+          "oklch(85% 0.025 358)",
+          "oklch(95% 0.008 358)"
+        ]
+      },
+      "accent": {
+        "role": "primary",
+        "displayName": "Polpa Clara",
+        "canonical": "#fce1eb",
+        "tonalRamp": [
+          "oklch(15% 0.016 353)",
+          "oklch(26% 0.027 353)",
+          "oklch(38% 0.032 353)",
+          "oklch(50% 0.032 353)",
+          "oklch(62% 0.032 353)",
+          "oklch(74% 0.027 353)",
+          "oklch(85% 0.016 353)",
+          "oklch(95% 0.005 353)"
+        ]
+      },
+      "accent-dark": {
+        "role": "primary",
+        "displayName": "Polpa Clara (escuro)",
+        "canonical": "#4a2338",
+        "tonalRamp": [
+          "oklch(15% 0.032 348)",
+          "oklch(26% 0.055 348)",
+          "oklch(38% 0.066 348)",
+          "oklch(50% 0.066 348)",
+          "oklch(62% 0.066 348)",
+          "oklch(74% 0.055 348)",
+          "oklch(85% 0.032 348)",
+          "oklch(95% 0.011 348)"
+        ]
+      },
+      "accent-foreground": {
+        "role": "primary",
+        "displayName": "Accent foreground",
+        "canonical": "#8f1c47",
+        "tonalRamp": [
+          "oklch(15% 0.073 4)",
+          "oklch(26% 0.127 4)",
+          "oklch(38% 0.152 4)",
+          "oklch(50% 0.152 4)",
+          "oklch(62% 0.152 4)",
+          "oklch(74% 0.127 4)",
+          "oklch(85% 0.073 4)",
+          "oklch(95% 0.024 4)"
+        ]
+      },
+      "accent-foreground-dark": {
+        "role": "primary",
+        "displayName": "Accent foreground (escuro)",
+        "canonical": "#ffc4d8",
+        "tonalRamp": [
+          "oklch(15% 0.034 356)",
+          "oklch(26% 0.060 356)",
+          "oklch(38% 0.072 356)",
+          "oklch(50% 0.072 356)",
+          "oklch(62% 0.072 356)",
+          "oklch(74% 0.060 356)",
+          "oklch(85% 0.034 356)",
+          "oklch(95% 0.011 356)"
+        ]
+      },
+      "background": {
+        "role": "neutral",
+        "displayName": "Chão Rosado",
+        "canonical": "#fbf7fa",
+        "tonalRamp": [
+          "oklch(15% 0.003 334)",
+          "oklch(26% 0.005 334)",
+          "oklch(38% 0.006 334)",
+          "oklch(50% 0.006 334)",
+          "oklch(62% 0.006 334)",
+          "oklch(74% 0.005 334)",
+          "oklch(85% 0.003 334)",
+          "oklch(95% 0.001 334)"
+        ]
+      },
+      "background-dark": {
+        "role": "neutral",
+        "displayName": "Chão Rosado (escuro)",
+        "canonical": "#17111b",
+        "tonalRamp": [
+          "oklch(15% 0.010 311)",
+          "oklch(26% 0.018 311)",
+          "oklch(38% 0.022 311)",
+          "oklch(50% 0.022 311)",
+          "oklch(62% 0.022 311)",
+          "oklch(74% 0.018 311)",
+          "oklch(85% 0.010 311)",
+          "oklch(95% 0.003 311)"
+        ]
+      },
+      "card": {
+        "role": "neutral",
+        "displayName": "Papel",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "oklch(15% 0.000 149)",
+          "oklch(26% 0.000 149)",
+          "oklch(38% 0.000 149)",
+          "oklch(50% 0.000 149)",
+          "oklch(62% 0.000 149)",
+          "oklch(74% 0.000 149)",
+          "oklch(85% 0.000 149)",
+          "oklch(95% 0.000 149)"
+        ]
+      },
+      "card-dark": {
+        "role": "neutral",
+        "displayName": "Papel (escuro)",
+        "canonical": "#231a29",
+        "tonalRamp": [
+          "oklch(15% 0.015 311)",
+          "oklch(26% 0.026 311)",
+          "oklch(38% 0.031 311)",
+          "oklch(50% 0.031 311)",
+          "oklch(62% 0.031 311)",
+          "oklch(74% 0.026 311)",
+          "oklch(85% 0.015 311)",
+          "oklch(95% 0.005 311)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Véu",
+        "canonical": "#f6e9f1",
+        "tonalRamp": [
+          "oklch(15% 0.008 340)",
+          "oklch(26% 0.015 340)",
+          "oklch(38% 0.018 340)",
+          "oklch(50% 0.018 340)",
+          "oklch(62% 0.018 340)",
+          "oklch(74% 0.015 340)",
+          "oklch(85% 0.008 340)",
+          "oklch(95% 0.003 340)"
+        ]
+      },
+      "muted-dark": {
+        "role": "neutral",
+        "displayName": "Véu (escuro)",
+        "canonical": "#30243a",
+        "tonalRamp": [
+          "oklch(15% 0.020 309)",
+          "oklch(26% 0.035 309)",
+          "oklch(38% 0.043 309)",
+          "oklch(50% 0.043 309)",
+          "oklch(62% 0.043 309)",
+          "oklch(74% 0.035 309)",
+          "oklch(85% 0.020 309)",
+          "oklch(95% 0.007 309)"
+        ]
+      },
+      "foreground": {
+        "role": "neutral",
+        "displayName": "Ameixa",
+        "canonical": "#2b2330",
+        "tonalRamp": [
+          "oklch(15% 0.013 312)",
+          "oklch(26% 0.022 312)",
+          "oklch(38% 0.026 312)",
+          "oklch(50% 0.026 312)",
+          "oklch(62% 0.026 312)",
+          "oklch(74% 0.022 312)",
+          "oklch(85% 0.013 312)",
+          "oklch(95% 0.004 312)"
+        ]
+      },
+      "foreground-dark": {
+        "role": "neutral",
+        "displayName": "Ameixa (escuro)",
+        "canonical": "#f6eef4",
+        "tonalRamp": [
+          "oklch(15% 0.006 334)",
+          "oklch(26% 0.010 334)",
+          "oklch(38% 0.012 334)",
+          "oklch(50% 0.012 334)",
+          "oklch(62% 0.012 334)",
+          "oklch(74% 0.010 334)",
+          "oklch(85% 0.006 334)",
+          "oklch(95% 0.002 334)"
+        ]
+      },
+      "muted-foreground": {
+        "role": "neutral",
+        "displayName": "Ameixa Clara",
+        "canonical": "#6b5e72",
+        "tonalRamp": [
+          "oklch(15% 0.017 314)",
+          "oklch(26% 0.029 314)",
+          "oklch(38% 0.035 314)",
+          "oklch(50% 0.035 314)",
+          "oklch(62% 0.035 314)",
+          "oklch(74% 0.029 314)",
+          "oklch(85% 0.017 314)",
+          "oklch(95% 0.006 314)"
+        ]
+      },
+      "muted-foreground-dark": {
+        "role": "neutral",
+        "displayName": "Ameixa Clara (escuro)",
+        "canonical": "#bcabc2",
+        "tonalRamp": [
+          "oklch(15% 0.018 317)",
+          "oklch(26% 0.031 317)",
+          "oklch(38% 0.037 317)",
+          "oklch(50% 0.037 317)",
+          "oklch(62% 0.037 317)",
+          "oklch(74% 0.031 317)",
+          "oklch(85% 0.018 317)",
+          "oklch(95% 0.006 317)"
+        ]
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Linha",
+        "canonical": "#eddfe8",
+        "tonalRamp": [
+          "oklch(15% 0.009 339)",
+          "oklch(26% 0.016 339)",
+          "oklch(38% 0.019 339)",
+          "oklch(50% 0.019 339)",
+          "oklch(62% 0.019 339)",
+          "oklch(74% 0.016 339)",
+          "oklch(85% 0.009 339)",
+          "oklch(95% 0.003 339)"
+        ]
+      },
+      "border-dark": {
+        "role": "neutral",
+        "displayName": "Linha (escuro)",
+        "canonical": "#3a2d44",
+        "tonalRamp": [
+          "oklch(15% 0.021 310)",
+          "oklch(26% 0.036 310)",
+          "oklch(38% 0.043 310)",
+          "oklch(50% 0.043 310)",
+          "oklch(62% 0.043 310)",
+          "oklch(74% 0.036 310)",
+          "oklch(85% 0.021 310)",
+          "oklch(95% 0.007 310)"
+        ]
+      },
+      "input": {
+        "role": "neutral",
+        "displayName": "Contorno",
+        "canonical": "#9a8aa0",
+        "tonalRamp": [
+          "oklch(15% 0.018 317)",
+          "oklch(26% 0.031 317)",
+          "oklch(38% 0.037 317)",
+          "oklch(50% 0.037 317)",
+          "oklch(62% 0.037 317)",
+          "oklch(74% 0.031 317)",
+          "oklch(85% 0.018 317)",
+          "oklch(95% 0.006 317)"
+        ]
+      },
+      "input-dark": {
+        "role": "neutral",
+        "displayName": "Contorno (escuro)",
+        "canonical": "#806f88",
+        "tonalRamp": [
+          "oklch(15% 0.021 315)",
+          "oklch(26% 0.036 315)",
+          "oklch(38% 0.043 315)",
+          "oklch(50% 0.043 315)",
+          "oklch(62% 0.043 315)",
+          "oklch(74% 0.036 315)",
+          "oklch(85% 0.021 315)",
+          "oklch(95% 0.007 315)"
+        ]
+      },
+      "destructive": {
+        "role": "tertiary",
+        "displayName": "Destructive",
+        "canonical": "#b3261e",
+        "tonalRamp": [
+          "oklch(15% 0.086 29)",
+          "oklch(26% 0.148 29)",
+          "oklch(38% 0.178 29)",
+          "oklch(50% 0.178 29)",
+          "oklch(62% 0.178 29)",
+          "oklch(74% 0.148 29)",
+          "oklch(85% 0.086 29)",
+          "oklch(95% 0.029 29)"
+        ]
+      },
+      "destructive-dark": {
+        "role": "tertiary",
+        "displayName": "Destructive (escuro)",
+        "canonical": "#ff9a8f",
+        "tonalRamp": [
+          "oklch(15% 0.059 27)",
+          "oklch(26% 0.102 27)",
+          "oklch(38% 0.123 27)",
+          "oklch(50% 0.123 27)",
+          "oklch(62% 0.123 27)",
+          "oklch(74% 0.102 27)",
+          "oklch(85% 0.059 27)",
+          "oklch(95% 0.020 27)"
+        ]
+      },
+      "sinal-seco": {
+        "role": "tertiary",
+        "displayName": "Sinal seco",
+        "canonical": "#f0b9cd",
+        "tonalRamp": [
+          "oklch(15% 0.033 355)",
+          "oklch(26% 0.057 355)",
+          "oklch(38% 0.068 355)",
+          "oklch(50% 0.068 355)",
+          "oklch(62% 0.068 355)",
+          "oklch(74% 0.057 355)",
+          "oklch(85% 0.033 355)",
+          "oklch(95% 0.011 355)"
+        ]
+      },
+      "sinal-seco-dark": {
+        "role": "tertiary",
+        "displayName": "Sinal seco (escuro)",
+        "canonical": "#74485c",
+        "tonalRamp": [
+          "oklch(15% 0.032 351)",
+          "oklch(26% 0.055 351)",
+          "oklch(38% 0.066 351)",
+          "oklch(50% 0.066 351)",
+          "oklch(62% 0.066 351)",
+          "oklch(74% 0.055 351)",
+          "oklch(85% 0.032 351)",
+          "oklch(95% 0.011 351)"
+        ]
+      },
+      "sinal-nao-apice": {
+        "role": "tertiary",
+        "displayName": "Sinal nao apice",
+        "canonical": "#e4799f",
+        "tonalRamp": [
+          "oklch(15% 0.066 359)",
+          "oklch(26% 0.115 359)",
+          "oklch(38% 0.138 359)",
+          "oklch(50% 0.138 359)",
+          "oklch(62% 0.138 359)",
+          "oklch(74% 0.115 359)",
+          "oklch(85% 0.066 359)",
+          "oklch(95% 0.022 359)"
+        ]
+      },
+      "sinal-nao-apice-dark": {
+        "role": "tertiary",
+        "displayName": "Sinal nao apice (escuro)",
+        "canonical": "#b85a80",
+        "tonalRamp": [
+          "oklch(15% 0.062 356)",
+          "oklch(26% 0.107 356)",
+          "oklch(38% 0.128 356)",
+          "oklch(50% 0.128 356)",
+          "oklch(62% 0.128 356)",
+          "oklch(74% 0.107 356)",
+          "oklch(85% 0.062 356)",
+          "oklch(95% 0.021 356)"
+        ]
+      },
+      "sinal-apice": {
+        "role": "tertiary",
+        "displayName": "Sinal apice",
+        "canonical": "#c93169",
+        "tonalRamp": [
+          "oklch(15% 0.092 4)",
+          "oklch(26% 0.159 4)",
+          "oklch(38% 0.191 4)",
+          "oklch(50% 0.191 4)",
+          "oklch(62% 0.191 4)",
+          "oklch(74% 0.159 4)",
+          "oklch(85% 0.092 4)",
+          "oklch(95% 0.031 4)"
+        ]
+      },
+      "sinal-apice-dark": {
+        "role": "tertiary",
+        "displayName": "Sinal apice (escuro)",
+        "canonical": "#f27da6",
+        "tonalRamp": [
+          "oklch(15% 0.072 359)",
+          "oklch(26% 0.124 359)",
+          "oklch(38% 0.149 359)",
+          "oklch(50% 0.149 359)",
+          "oklch(62% 0.149 359)",
+          "oklch(74% 0.124 359)",
+          "oklch(85% 0.072 359)",
+          "oklch(95% 0.024 359)"
+        ]
+      },
+      "sinal-sangue": {
+        "role": "tertiary",
+        "displayName": "Sinal sangue",
+        "canonical": "#8c1515",
+        "tonalRamp": [
+          "oklch(15% 0.074 27)",
+          "oklch(26% 0.128 27)",
+          "oklch(38% 0.153 27)",
+          "oklch(50% 0.153 27)",
+          "oklch(62% 0.153 27)",
+          "oklch(74% 0.128 27)",
+          "oklch(85% 0.074 27)",
+          "oklch(95% 0.025 27)"
+        ]
+      },
+      "sinal-sangue-dark": {
+        "role": "tertiary",
+        "displayName": "Sinal sangue (escuro)",
+        "canonical": "#ea4335",
+        "tonalRamp": [
+          "oklch(15% 0.099 29)",
+          "oklch(26% 0.171 29)",
+          "oklch(38% 0.206 29)",
+          "oklch(50% 0.206 29)",
+          "oklch(62% 0.206 29)",
+          "oklch(74% 0.171 29)",
+          "oklch(85% 0.099 29)",
+          "oklch(95% 0.033 29)"
+        ]
+      },
+      "adesivo-vermelho": {
+        "role": "tertiary",
+        "displayName": "Adesivo vermelho",
+        "canonical": "#c62b1f",
+        "tonalRamp": [
+          "oklch(15% 0.093 29)",
+          "oklch(26% 0.160 29)",
+          "oklch(38% 0.193 29)",
+          "oklch(50% 0.193 29)",
+          "oklch(62% 0.193 29)",
+          "oklch(74% 0.160 29)",
+          "oklch(85% 0.093 29)",
+          "oklch(95% 0.031 29)"
+        ]
+      },
+      "adesivo-vermelho-dark": {
+        "role": "tertiary",
+        "displayName": "Adesivo vermelho (escuro)",
+        "canonical": "#d9402f",
+        "tonalRamp": [
+          "oklch(15% 0.092 30)",
+          "oklch(26% 0.160 30)",
+          "oklch(38% 0.193 30)",
+          "oklch(50% 0.193 30)",
+          "oklch(62% 0.193 30)",
+          "oklch(74% 0.160 30)",
+          "oklch(85% 0.092 30)",
+          "oklch(95% 0.031 30)"
+        ]
+      },
+      "adesivo-verde": {
+        "role": "tertiary",
+        "displayName": "Adesivo verde",
+        "canonical": "#2b7d4f",
+        "tonalRamp": [
+          "oklch(15% 0.052 155)",
+          "oklch(26% 0.090 155)",
+          "oklch(38% 0.108 155)",
+          "oklch(50% 0.108 155)",
+          "oklch(62% 0.108 155)",
+          "oklch(74% 0.090 155)",
+          "oklch(85% 0.052 155)",
+          "oklch(95% 0.017 155)"
+        ]
+      },
+      "adesivo-verde-dark": {
+        "role": "tertiary",
+        "displayName": "Adesivo verde (escuro)",
+        "canonical": "#33935d",
+        "tonalRamp": [
+          "oklch(15% 0.059 155)",
+          "oklch(26% 0.102 155)",
+          "oklch(38% 0.122 155)",
+          "oklch(50% 0.122 155)",
+          "oklch(62% 0.122 155)",
+          "oklch(74% 0.102 155)",
+          "oklch(85% 0.059 155)",
+          "oklch(95% 0.020 155)"
+        ]
+      },
+      "adesivo-amarelo": {
+        "role": "tertiary",
+        "displayName": "Adesivo amarelo",
+        "canonical": "#f2c230",
+        "tonalRamp": [
+          "oklch(15% 0.076 89)",
+          "oklch(26% 0.132 89)",
+          "oklch(38% 0.158 89)",
+          "oklch(50% 0.158 89)",
+          "oklch(62% 0.158 89)",
+          "oklch(74% 0.132 89)",
+          "oklch(85% 0.076 89)",
+          "oklch(95% 0.025 89)"
+        ]
+      },
+      "adesivo-branco": {
+        "role": "tertiary",
+        "displayName": "Adesivo branco",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "oklch(15% 0.000 149)",
+          "oklch(26% 0.000 149)",
+          "oklch(38% 0.000 149)",
+          "oklch(50% 0.000 149)",
+          "oklch(62% 0.000 149)",
+          "oklch(74% 0.000 149)",
+          "oklch(85% 0.000 149)",
+          "oklch(95% 0.000 149)"
+        ]
+      },
+      "aviso": {
+        "role": "neutral",
+        "displayName": "Aviso",
+        "canonical": "#2b2330",
+        "tonalRamp": [
+          "oklch(15% 0.013 312)",
+          "oklch(26% 0.022 312)",
+          "oklch(38% 0.026 312)",
+          "oklch(50% 0.026 312)",
+          "oklch(62% 0.026 312)",
+          "oklch(74% 0.022 312)",
+          "oklch(85% 0.013 312)",
+          "oklch(95% 0.004 312)"
+        ]
+      },
+      "aviso-dark": {
+        "role": "neutral",
+        "displayName": "Aviso (escuro)",
+        "canonical": "#3a2d44",
+        "tonalRamp": [
+          "oklch(15% 0.021 310)",
+          "oklch(26% 0.036 310)",
+          "oklch(38% 0.043 310)",
+          "oklch(50% 0.043 310)",
+          "oklch(62% 0.043 310)",
+          "oklch(74% 0.036 310)",
+          "oklch(85% 0.021 310)",
+          "oklch(95% 0.007 310)"
+        ]
+      },
+      "aviso-foreground": {
+        "role": "neutral",
+        "displayName": "Texto do aviso",
+        "canonical": "#f6eef4",
+        "tonalRamp": [
+          "oklch(15% 0.006 334)",
+          "oklch(26% 0.010 334)",
+          "oklch(38% 0.012 334)",
+          "oklch(50% 0.012 334)",
+          "oklch(62% 0.012 334)",
+          "oklch(74% 0.010 334)",
+          "oklch(85% 0.006 334)",
+          "oklch(95% 0.002 334)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Número do dia no anel."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Título da tela."
+      },
+      "code": {
+        "displayName": "Código",
+        "purpose": "Código do dia."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Partes da tela."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Observações e textos."
+      },
+      "support": {
+        "displayName": "Apoio",
+        "purpose": "Ajuda, motivos e horários."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Abas, legenda e ficha."
+      }
+    },
+    "shadows": [
+      {
+        "name": "cartao",
+        "value": "0 1px 2px rgb(43 35 48 / 0.06), 0 6px 20px -6px rgb(43 35 48 / 0.1)",
+        "purpose": "Cartões, só no claro."
+      },
+      {
+        "name": "folha",
+        "value": "0 -2px 8px rgb(43 35 48 / 0.04), 0 -16px 48px -8px rgb(43 35 48 / 0.22)",
+        "purpose": "Folha e aviso por cima da tela."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.23, 1, 0.32, 1)",
+        "purpose": "Toque (140 ms) e entrada na lista (260 ms)."
+      },
+      {
+        "name": "ease-folha",
+        "value": "cubic-bezier(0.32, 0.72, 0, 1)",
+        "purpose": "Folha: 380 ms para abrir, 240 ms para fechar."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      },
+      {
+        "name": "tela-baixa",
+        "value": "max-height 688px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Botão principal",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "A ação da tela. Um por tela.",
+      "html": "<button class=\"ds-principal\">Registrar</button>",
+      "css": ".ds-principal{font:600 17px/1.5 'Nunito Sans',system-ui,sans-serif;border:0;border-radius:999px;transition:scale .14s cubic-bezier(.23,1,.32,1);cursor:pointer;min-height:56px;padding:0 24px;background:var(--primary);color:var(--primary-foreground);}.ds-principal:active{scale:.97}.ds-principal:focus-visible{outline:2.5px solid var(--primary);outline-offset:2px}"
+    },
+    {
+      "name": "Botão suave",
+      "kind": "button",
+      "refersTo": "button-soft",
+      "description": "Ação frequente ao lado da principal.",
+      "html": "<button class=\"ds-suave\">Não olhei</button>",
+      "css": ".ds-suave{font:600 17px/1.5 'Nunito Sans',system-ui,sans-serif;border:0;border-radius:999px;transition:scale .14s cubic-bezier(.23,1,.32,1);cursor:pointer;min-height:48px;padding:0 20px;font-size:15px;background:var(--muted);color:var(--foreground);}.ds-suave:active{scale:.97}.ds-suave:focus-visible{outline:2.5px solid var(--primary);outline-offset:2px}"
+    },
+    {
+      "name": "Botão texto",
+      "kind": "button",
+      "refersTo": "button-text",
+      "description": "Ação de apoio dentro de cartão.",
+      "html": "<button class=\"ds-texto\">Fechar o dia</button>",
+      "css": ".ds-texto{font:600 17px/1.5 'Nunito Sans',system-ui,sans-serif;border:0;border-radius:999px;transition:scale .14s cubic-bezier(.23,1,.32,1);cursor:pointer;min-height:48px;padding:0 20px;font-size:15px;background:transparent;color:var(--primary);}.ds-texto:active{scale:.97}.ds-texto:focus-visible{outline:2.5px solid var(--primary);outline-offset:2px}"
+    },
+    {
+      "name": "Escolha",
+      "kind": "chip",
+      "refersTo": "choice",
+      "description": "Resposta única; a escolhida ganha visto.",
+      "html": "<div class=\"ds-escolha\"><label><input type=\"radio\" name=\"ds-e\" checked><span>Úmida</span></label><label><input type=\"radio\" name=\"ds-e\"><span>Seca</span></label><label><input type=\"radio\" name=\"ds-e\"><span>Não sei</span></label></div>",
+      "css": ".ds-escolha{display:flex;gap:8px;font:600 15px/1.45 'Nunito Sans',system-ui,sans-serif}.ds-escolha input{position:absolute;opacity:0}.ds-escolha span{display:flex;align-items:center;min-height:48px;box-sizing:border-box;padding:0 16px;border:1px solid var(--input);border-radius:999px;color:var(--foreground);cursor:pointer}.ds-escolha :checked+span{background:var(--accent);border-color:var(--primary);color:var(--accent-foreground)}.ds-escolha :checked+span::before{content:'';width:5px;height:10px;margin:0 9px 3px 3px;border:solid var(--primary);border-width:0 2.5px 2.5px 0;rotate:45deg}.ds-escolha :focus-visible+span{outline:2.5px solid var(--primary);outline-offset:2px}"
+    },
+    {
+      "name": "Campo",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "Rótulo em cima, ajuda embaixo.",
+      "html": "<label class=\"ds-campo\">Código<input placeholder=\"Ex.: 8C x1\"><small>Copie como está no papel.</small></label>",
+      "css": ".ds-campo{display:block;font:700 15px/1.45 'Nunito Sans',system-ui,sans-serif;color:var(--foreground)}.ds-campo input{display:block;width:100%;box-sizing:border-box;min-height:48px;margin:6px 0;padding:10px 16px;font:400 17px 'Nunito Sans',system-ui,sans-serif;color:inherit;background:var(--card);border:1px solid var(--input);border-radius:12px}.ds-campo input:focus-visible{outline:2.5px solid var(--primary);outline-offset:2px}.ds-campo small{font-size:15px;font-weight:400;color:var(--muted-foreground)}"
+    },
+    {
+      "name": "Cartão",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Superfície de leitura e listas.",
+      "html": "<section class=\"ds-cartao\"><b>Observações</b><p>Seca, sem muco</p></section>",
+      "css": ".ds-cartao{font:400 17px/1.5 'Nunito Sans',system-ui,sans-serif;padding:20px;border-radius:20px;background:var(--card);color:var(--foreground);box-shadow:var(--sombra)}.ds-cartao p{margin:4px 0 0;color:var(--muted-foreground)}"
+    },
+    {
+      "name": "Adesivo sem registro",
+      "kind": "custom",
+      "refersTo": "card",
+      "description": "Tracejado com ?: ninguém sabe ainda, e não vira seco.",
+      "html": "<span class=\"ds-adesivo\" role=\"img\" aria-label=\"sem registro\">?</span>",
+      "css": ".ds-adesivo{display:grid;place-items:center;width:48px;height:48px;border:2px dashed var(--input);border-radius:12px;font:700 15px 'Nunito Sans',system-ui,sans-serif;color:var(--muted-foreground)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "O anel que só lembra",
+    "overview": "O Goiaba usa a linguagem que ela já conhece de Apple Saúde, Flo e Clue: chão branco-rosado, cartões brancos, rosa para agir e um anel com o dia no meio. A diferença está no que o anel conta. Ele é uma linha da ficha de papel dobrada em círculo: mostra o que foi registrado e deixa em pontos o que ainda não aconteceu. Não prevê nada.\n\nA tela é usada com uma mão, em segundos, muitas vezes no escuro. Por isso os alvos são grandes, a ação fica perto do polegar e o tema escuro é ameixa profundo, sem branco forte fora dos adesivos.",
+    "keyCharacteristics": [
+      "Rosa é ação. Vermelho, verde, branco e amarelo são adesivos.",
+      "Contorno tracejado quer dizer \"ainda não sei\" ou \"ainda não confirmado\".",
+      "Tudo que a cor diz, a forma ou a palavra repete.",
+      "Uma letra só, Nunito Sans, com peso fazendo a hierarquia."
+    ],
+    "rules": [
+      {
+        "name": "The Adesivo Rule",
+        "body": "Vermelho, verde e amarelo de adesivo nunca aparecem em botão, aviso ou fundo. Verde fora de um adesivo pareceria liberação.",
+        "section": "colors"
+      },
+      {
+        "name": "The Dois Sinais Rule",
+        "body": "Cor nunca informa sozinha: adesivo tem símbolo e nome, anel tem espessura, escolha tem marca de visto.",
+        "section": "colors"
+      },
+      {
+        "name": "The Dezesseis Rule",
+        "body": "Campo de texto nunca fica abaixo de 16 px, senão o iPhone dá zoom na página.",
+        "section": "typography"
+      },
+      {
+        "name": "The Sombra ou Borda Rule",
+        "body": "Cartão tem sombra ou borda, nunca as duas.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do mostrar o que falta saber com tracejado, \"?\" ou \"não sei\" escrito.",
+      "Do esconder código, adesivo e sinal enquanto o dia estiver aberto, em qualquer tela.",
+      "Do manter alvos de pelo menos 44 px e 48 px entre os controles principais.",
+      "Do dizer o motivo de cada sugestão, com a data ou a hora de onde veio."
+    ],
+    "donts": [
+      "Don't usar verde, vermelho ou amarelo fora de adesivos e do sangramento no anel.",
+      "Don't escrever \"seguro\", \"infértil\" ou \"hoje pode\", nem desenhar dias futuros com cor.",
+      "Don't destacar a sugestão do app acima do papel dela.",
+      "Don't animar troca de aba, nem manter movimento quando o iPhone pede \"Reduzir movimento\"."
+    ]
+  }
+}

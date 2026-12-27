@@ -1,0 +1,8 @@
+{
+  "name": "@goiaba/auth",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "@better-auth/passkey": "1.7.32", "@goiaba/db": "workspace:*", "better-auth": "1.7.32", "drizzle-orm": "0.45.4" },
+  "devDependencies": { "@types/node": "^26.6.12" }
+}

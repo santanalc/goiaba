@@ -1,0 +1,1 @@
+{ "name": "@goiaba/regras", "private": true, "type": "module", "exports": { ".": "./src/index.ts", "./ficticio": "./src/ficticio.ts" } }

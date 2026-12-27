@@ -1,0 +1,278 @@
+@import "tailwindcss";
+@source "../components";
+
+/*
+  Tokens do Goiaba. Os nomes seguem o shadcn (background, card, primary…),
+  então um componente de lá entra sem trocar cor. Cada cor traz os dois temas em light-dark().
+*/
+:root {
+  color-scheme: light dark;
+
+  --background: light-dark(#fbf7fa, #17111b);
+  --foreground: light-dark(#2b2330, #f6eef4);
+  --card: light-dark(#ffffff, #231a29);
+  --card-foreground: var(--foreground);
+  --popover: light-dark(#ffffff, #2a2031);
+  --popover-foreground: var(--foreground);
+  --aviso: light-dark(#2b2330, #3a2d44); /* aviso que aparece por cima: escuro nos dois temas, para não clarear a tela à noite */
+  --aviso-foreground: #f6eef4;
+  --muted: light-dark(#f6e9f1, #30243a);
+  --muted-foreground: light-dark(#6b5e72, #bcabc2);
+  --secondary: var(--muted);
+  --secondary-foreground: var(--foreground);
+  --primary: light-dark(#c93169, #f27da6);
+  --primary-foreground: light-dark(#ffffff, #2a0c18);
+  --accent: light-dark(#fce1eb, #4a2338);
+  --accent-foreground: light-dark(#8f1c47, #ffc4d8);
+  --destructive: light-dark(#b3261e, #ff9a8f);
+  --border: light-dark(#eddfe8, #3a2d44);
+  --input: light-dark(#9a8aa0, #806f88);
+  --ring: var(--primary);
+
+  /* Sinal do dia no anel: do menos ao mais fértil. A espessura repete a cor. */
+  --sinal-seco: light-dark(#f0b9cd, #74485c);
+  --sinal-nao-apice: light-dark(#e4799f, #b85a80);
+  --sinal-apice: light-dark(#c93169, #f27da6);
+  --sinal-sangue: light-dark(#8c1515, #ea4335);
+
+  /* Adesivos: cores do método. Só aparecem dentro de um adesivo. */
+  --adesivo-vermelho: light-dark(#c62b1f, #d9402f);
+  --adesivo-verde: light-dark(#2b7d4f, #33935d);
+  --adesivo-amarelo: #f2c230;
+  --adesivo-branco: #ffffff;
+
+  --radius: 1rem;
+  --sombra: 0 1px 2px light-dark(rgb(43 35 48 / 0.06), transparent), 0 6px 20px -6px light-dark(rgb(43 35 48 / 0.1), transparent);
+  --sombra-alta: 0 -2px 8px light-dark(rgb(43 35 48 / 0.04), transparent), 0 -16px 48px -8px light-dark(rgb(43 35 48 / 0.22), rgb(0 0 0 / 0.6));
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-folha: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+[data-tema="claro"] { color-scheme: light; }
+[data-tema="escuro"] { color-scheme: dark; }
+
+@theme inline {
+  --font-sans: var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-aviso: var(--aviso);
+  --color-aviso-foreground: var(--aviso-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sinal-seco: var(--sinal-seco);
+  --color-sinal-nao-apice: var(--sinal-nao-apice);
+  --color-sinal-apice: var(--sinal-apice);
+  --color-sinal-sangue: var(--sinal-sangue);
+  --color-adesivo-vermelho: var(--adesivo-vermelho);
+  --color-adesivo-verde: var(--adesivo-verde);
+  --color-adesivo-amarelo: var(--adesivo-amarelo);
+  --color-adesivo-branco: var(--adesivo-branco);
+
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.25rem;
+  --shadow-cartao: var(--sombra);
+  --shadow-folha: var(--sombra-alta);
+}
+
+/* Escala fixa em rem: cresce junto com o tamanho de texto do iPhone. */
+@theme {
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.35;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.45;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.5;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.35;
+  --text-xl: 1.5rem;
+  --text-xl--line-height: 1.25;
+  --text-2xl: 1.875rem;
+  --text-2xl--line-height: 1.15;
+  --text-3xl: 2.75rem;
+  --text-3xl--line-height: 1;
+}
+
+@layer base {
+  * { border-color: var(--border); }
+  html {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    overscroll-behavior: none;
+    scrollbar-color: var(--input) transparent;
+  }
+  /* No iPhone, 1rem segue o ajuste de texto do aparelho. A trava evita encostar no Safari do Mac. */
+  @supports (-webkit-touch-callout: default) {
+    html { font: -apple-system-body; }
+  }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
+    font-size: var(--text-base);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    caret-color: var(--primary);
+    accent-color: var(--primary);
+  }
+  ::selection { background: var(--accent); color: var(--accent-foreground); }
+  :focus-visible { outline: 2.5px solid var(--ring); outline-offset: 2px; }
+  h1, h2, h3 { text-wrap: balance; }
+  p { text-wrap: pretty; }
+  button, a, label, summary { touch-action: manipulation; }
+  button, summary, [data-controle] { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  button:not(:disabled), summary, label:has(input) { cursor: pointer; }
+  summary { list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  input, textarea, select { font-size: max(1rem, 16px); }
+  ::placeholder { color: var(--muted-foreground); opacity: 1; }
+}
+
+/* Aperto: resposta no toque, não na soltura. */
+@utility aperta {
+  transition: scale 140ms var(--ease-out), background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+  &:active:not(:disabled) { scale: 0.97; }
+}
+
+@utility entra {
+  transition: opacity var(--dura, 260ms) var(--ease-out), translate var(--dura, 260ms) var(--ease-out);
+  @starting-style { opacity: 0; translate: 0 var(--from, 10px); }
+}
+
+/* Volta pela mesma borda de onde entrou. Quem usa tira o elemento da tela depois. */
+@utility sai {
+  opacity: 0;
+  translate: 0 var(--from, 10px);
+  transition: opacity 180ms var(--ease-out), translate 180ms var(--ease-out);
+}
+
+/* Passos em sequência: avançar vem da direita, voltar vem da esquerda. */
+@utility avanca {
+  transition: opacity 260ms var(--ease-out), translate 260ms var(--ease-out);
+  @starting-style { opacity: 0; translate: 24px 0; }
+}
+@utility volta {
+  transition: opacity 260ms var(--ease-out), translate 260ms var(--ease-out);
+  @starting-style { opacity: 0; translate: -24px 0; }
+}
+@utility trecho {
+  scale: 0 1;
+  transform-origin: left;
+  transition: scale 260ms var(--ease-out);
+  &[data-cheio] { scale: 1 1; }
+}
+
+/* <details>: anima só ao abrir. O que já nasce aberto não tem estado anterior, então aparece parado. */
+@utility desdobra {
+  &::details-content { opacity: 0; translate: 0 -6px; }
+  &[open]::details-content { opacity: 1; translate: none; transition: opacity 200ms var(--ease-out), translate 200ms var(--ease-out); }
+}
+
+/* Barra de ações presa acima das abas no celular, com o conteúdo sumindo por baixo. */
+@utility doca {
+  position: sticky;
+  bottom: calc(4rem + env(safe-area-inset-bottom));
+  z-index: 10;
+  margin-inline: -1.25rem;
+  padding: 0.25rem 1.25rem 0.75rem;
+  background: var(--background);
+  &::before { content: ''; position: absolute; inset: auto 0 100%; height: 1.5rem; background: linear-gradient(to top, var(--background), transparent); pointer-events: none; }
+  @media (min-width: 48rem) {
+    position: static;
+    margin-inline: 0;
+    padding-inline: 0;
+    &::before { display: none; }
+  }
+}
+
+@utility numeros { font-variant-numeric: tabular-nums; }
+
+/* Folha que sobe do rodapé no celular e vira janela central em telas maiores. */
+.folha {
+  position: fixed;
+  inset: auto 0 0;
+  width: 100%;
+  max-width: 100%;
+  max-height: 92dvh;
+  margin: 0;
+  translate: 0 100%;
+  transition: translate 240ms var(--ease-folha), opacity 200ms ease, overlay 240ms allow-discrete, display 240ms allow-discrete;
+}
+.folha[open] {
+  display: flex;
+  translate: 0 0;
+  transition-duration: 380ms;
+  @starting-style { translate: 0 100%; }
+}
+.folha::backdrop {
+  background: light-dark(rgb(43 35 48 / 0.38), rgb(0 0 0 / 0.6));
+  opacity: 0;
+  transition: opacity 240ms ease, overlay 240ms allow-discrete, display 240ms allow-discrete;
+}
+.folha[open]::backdrop {
+  opacity: 1;
+  @starting-style { opacity: 0; }
+}
+@media (min-width: 48rem) {
+  .folha {
+    inset: 0;
+    margin: auto;
+    width: min(34rem, 92vw);
+    height: fit-content;
+    max-height: 86dvh;
+    opacity: 0;
+    translate: 0 16px;
+  }
+  .folha[open] { opacity: 1; @starting-style { opacity: 0; translate: 0 16px; } }
+}
+html:has(dialog[open]) { overflow: hidden; }
+
+/* Cartão respondido: recolhe para o canto onde a linha do resultado vai aparecer.
+   Classe comum, não utilidade: o Item do shadcn traz transition-colors, que venceria. */
+.recolhe {
+  opacity: 0;
+  scale: 0.97;
+  transform-origin: top left;
+  transition: opacity 160ms var(--ease-out), scale 160ms var(--ease-out);
+}
+
+/* Fechar o dia: o quadrinho de hoje se preenche no anel. */
+.anel-arco { transition: stroke 500ms ease, stroke-width 600ms var(--ease-out); }
+.anel-enche { transition-delay: 350ms; @starting-style { stroke-width: 0; } }
+/* Junto com o anel, o adesivo pousa como se fosse colado; o código aparece em seguida. */
+.cola > [role='img'] {
+  transition: opacity 280ms var(--ease-out) 350ms, scale 280ms var(--ease-out) 350ms, rotate 280ms var(--ease-out) 350ms;
+  @starting-style { opacity: 0; scale: 1.18; rotate: -7deg; }
+}
+.cola > p { transition: opacity 200ms var(--ease-out) 520ms; @starting-style { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .folha, .folha[open] { translate: 0 0; opacity: 0; transition-duration: 160ms; }
+  .folha[open] { opacity: 1; @starting-style { translate: 0 0; opacity: 0; } }
+  .entra, .avanca, .volta { transition: opacity 160ms ease; @starting-style { translate: 0 0; } }
+  .sai, .recolhe { translate: none; scale: none; transition: opacity 160ms ease; }
+  .trecho { scale: none; opacity: 0; transition: opacity 160ms ease; }
+  .trecho[data-cheio] { scale: none; opacity: 1; }
+  .desdobra::details-content { translate: none; }
+  .desdobra[open]::details-content { transition: opacity 160ms ease; }
+  .cola > [role='img'], .cola > p { transition: opacity 160ms ease; @starting-style { scale: none; rotate: none; } }
+  .aperta:active:not(:disabled) { scale: none; }
+  .anel-arco { transition: none; }
+}
