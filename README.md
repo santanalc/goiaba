@@ -29,3 +29,7 @@ Abra http://localhost:3001 e entre com `teste@goiaba.local`. Nenhum e-mail é en
 | `packages/auth` | Entrada por Face ID e código, com cadastro fechado. |
 | `packages/api` | As rotas do diário. |
 | `apps/web` | O app. O agente fica em `apps/web/agent`. |
+
+## Licença
+
+[MIT](LICENSE).
