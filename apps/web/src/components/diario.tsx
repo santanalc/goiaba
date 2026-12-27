@@ -8,6 +8,7 @@ import { FolhaRegistro } from './registro'
 
 export type Mensagem = { id: string; de: 'ela' | 'app'; texto: string; /** foto dela, só na memória desta tela. 'apagada' depois que ela confirma ou descarta */ foto?: string; /** resposta a esta foto (id da mensagem dela) */ daFoto?: string; proposta?: Observacao; /** o que o agente leu, antes de ela completar. Sem ele, a foto não deu para ler */ lido?: Observacao; /** o que entrou no diário */ registro?: Registro; perguntarFluxo?: boolean; /** pergunta sobre o diário, com o dia em que ela perguntou */ consulta?: { pedido: Consulta; hoje: string }; /** null = nenhuma resposta com fonte serve */ duvida?: IdDuvida | null; estado?: 'esperando' | 'guardada' | 'descartada' | 'lendo' | 'erro' }
 type Novo = { campos: Observacao; nota?: string; origem: Registro['origem']; dia?: string; hora?: string | null; corrige?: Registro; anulado?: boolean }
+export type Importacao = { linha: { dia: string; desfeita: boolean } | null; dias: { dia: string; papel: Papel }[] }
 type Pedido = { dia: string; corrige?: Registro; campos?: Observacao; aoGuardar?: (r: Registro) => void }
 
 type Contexto = {
@@ -20,10 +21,12 @@ type Contexto = {
   enviarFrase: (texto: string, id?: string) => Promise<void>
   /** Manda a foto (data URL de um JPEG) para ser olhada. Ela não vai para o banco. */
   enviarFoto: (foto: string, id?: string) => Promise<void>
-  /** As três escritas só terminam quando o banco confirma. Se falham, lançam um Error com o que dizer a ela. */
+  /** As escritas só terminam quando o banco confirma. Se falham, lançam um Error com o que dizer a ela. */
   guardar: (n: Novo) => Promise<Registro>
-  fechar: (f: { dia: string; papel: Papel; ficou: Fechamento['ficou']; vista: Papel }) => Promise<Fechamento>
+  fechar: (f: { dia: string; papel: Papel; ficou: 'app' | 'papel'; vista: Papel }) => Promise<Fechamento>
   marcarLinha: (dia: string, desfeita?: boolean) => Promise<Linha>
+  /** Uma linha da ficha de papel, já conferida. Entra inteira ou não entra. */
+  importar: (i: Importacao) => Promise<void>
   /** dia fechado agora há pouco: o anel preenche o quadrinho uma vez */
   recem: string | null
   limparRecem: () => void
@@ -162,6 +165,7 @@ export function ProvedorDiario({ inicial, hoje: hojeInicial, children }: { inici
         setDiario((d) => ({ ...d, linhas: juntar(d.linhas, r) }))
         return r
       },
+      importar: async (i) => setDiario(await escrever(i, (id, o) => api.diario.importar({ ...i, id }, o))),
       abrir: (p) => setPedido({ dia: hoje, ...p }),
     }
   }, [diario, hoje, mensagens, enviarFrase, enviarFoto, guardar, avisar, recem, escrever])

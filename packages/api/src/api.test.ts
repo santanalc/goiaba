@@ -2,13 +2,13 @@ import assert from 'node:assert/strict'
 import { randomUUID as uuid } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { after, before, test } from 'node:test'
-import { fechamento, linha, registro } from '@goiaba/db'
+import { fechamento, lembrete, linha, registro } from '@goiaba/db'
 import { abrirBanco, apagarDiario, criarConta, migrar, semear } from '@goiaba/db/migrar'
 import { ficha, VAZIA } from '@goiaba/regras'
 import { FICTICIO, HOJE_FICTICIO as HOJE } from '@goiaba/regras/ficticio'
 import { createRouterClient } from '@orpc/server'
 import { eq, sql } from 'drizzle-orm'
-import { rotas, type Contexto } from './index.ts'
+import { lembrar, rotas, type Contexto } from './index.ts'
 
 // Precisa do banco local de pé: bun run preparar
 const url = new URL(readFileSync(new URL('../../../apps/web/.env', import.meta.url), 'utf8').match(/^DATABASE_URL=(.+)$/m)![1]!)
@@ -24,10 +24,13 @@ after(async () => {
 })
 
 let ela: string, outra: string
-const como = (userId: string | null, mais: Partial<Contexto> = {}) => createRouterClient(rotas, { context: { db, userId, hoje: HOJE, lerFrase: async () => null, lerFoto: async () => null, ...mais } })
+const como = (userId: string | null, mais: Partial<Contexto> = {}) => createRouterClient(rotas, { context: { db, userId, hoje: HOJE, lerFrase: async () => null, lerFoto: async () => null, lerFicha: async () => null, chaveAviso: 'publica', ...mais } })
 const seca = { ...VAZIA, sensacao: 'seca', muco: 'não', lubrificante: false } as const
 const nova = (mais = {}) => ({ id: uuid(), dia: HOJE, hora: '08:00', campos: { ...seca }, origem: 'botões' as const, ...mais })
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0]).toString('base64')
+const IPHONE = 'https://web.push.apple.com/abc'
+const seco = { codigo: '0 AD', adesivo: 'verde' as const, marca: null }
+const folha = (dias: { dia: string; papel: typeof seco | { codigo: string; adesivo: null; marca: null } }[], linha: { dia: string; desfeita: boolean } | null = null) => ({ id: uuid(), linha, dias: dias.length ? dias : [{ dia: '2026-05-01', papel: seco }] })
 const erro = (code: string) => (e: { code?: string }) => { assert.equal(e.code, code); return true }
 
 before(async () => {
@@ -42,6 +45,7 @@ test('sem sessão, nenhuma rota responde', async () => {
     () => c.diario.ler(), () => c.diario.anotar(nova()), () => c.diario.linha({ id: uuid(), dia: HOJE, desfeita: false }),
     () => c.diario.fechar({ id: uuid(), dia: HOJE, ficou: 'app', papel: { codigo: '', adesivo: null, marca: null }, vista: { codigo: '', adesivo: null, marca: null } }),
     () => c.frase.ler({ texto: 'seca' }), () => c.foto.ler({ jpeg: JPEG }),
+    () => c.ficha.ler({ jpeg: JPEG }), () => c.diario.importar(folha([])), () => c.lembrete.ler({ endereco: null }), () => c.lembrete.ligar({ endereco: IPHONE, hora: 21 }), () => c.lembrete.desligar({ endereco: IPHONE }),
   ]) await assert.rejects(f, erro('UNAUTHORIZED'))
 })
 
@@ -52,7 +56,7 @@ test('anotar grava com o código e a versão das regras, e repetir o envio não 
   const no = await db.select().from(registro).where(eq(registro.id, n.id))
   assert.equal(no.length, 1)
   assert.equal(no[0]!.codigo, '0')
-  assert.equal(no[0]!.regras, '1')
+  assert.equal(no[0]!.regras, '2')
 })
 
 test('“não olhei” é guardado sem código, nunca como seco', async () => {
@@ -174,6 +178,81 @@ test('só entra um JPEG, e de tamanho razoável', async () => {
   let chamadas = 0
   const c = como(ela, { lerFoto: async () => { chamadas++; return null } }).foto
   const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 0]).toString('base64')
-  for (const jpeg of ['', png, '/9j/ não é base64', JPEG + 'A'.repeat(3_000_000)]) await assert.rejects(c.ler({ jpeg }), erro('BAD_REQUEST'))
+  for (const jpeg of ['', png, '/9j/ não é base64', JPEG + 'A'.repeat(4_000_000)]) await assert.rejects(c.ler({ jpeg }), erro('BAD_REQUEST'))
   assert.equal(chamadas, 0)
+})
+
+test('importar entra inteiro, não duplica e não toca nos dias do app', async () => {
+  await apagarDiario(db, ela)
+  await semear(db, ela)
+  const c = como(ela).diario, n = () => db.$count(fechamento, eq(fechamento.userId, ela)), antes = await n()
+  const i = folha([{ dia: '2026-05-10', papel: { ...seco } }, { dia: '2026-05-11', papel: seco }], { dia: '2026-05-10', desfeita: false })
+  const diario = await c.importar(i)
+  assert.deepEqual(await c.importar(i), diario)
+  assert.equal(await n(), antes + 2)
+  assert.deepEqual(ficha(diario, HOJE).slice(0, 2).map((d) => [d.dia, d.codigo, d.importado, d.linha]), [['2026-05-10', '0 AD', true, 0], ['2026-05-11', '0 AD', true, 0]])
+  assert.equal(diario.linhas.filter((l) => l.dia === '2026-05-10').length, 1)
+  await c.importar(folha([{ dia: '2026-05-11', papel: seco }], { dia: '2026-05-10', desfeita: false }))
+  assert.equal((await c.ler()).diario.linhas.filter((l) => l.dia === '2026-05-10').length, 1) // já começava ali
+  const agora = await n()
+  // Um dia ruim recusa a linha inteira, com o dia bom junto.
+  for (const [ruim, codigo] of [[HOJE, 'CONFLICT'], ['2026-07-08', 'CONFLICT'], ['2026-07-20', 'BAD_REQUEST'], ['2020-01-01', 'BAD_REQUEST'], ['2026-05-12', 'BAD_REQUEST']] as const)
+    await assert.rejects(c.importar(folha([{ dia: '2026-05-12', papel: seco }, { dia: ruim, papel: seco }])), erro(codigo))
+  assert.equal(await n(), agora)
+  await assert.rejects(como(outra).diario.importar(i), erro('CONFLICT'))
+  assert.equal((await como(outra).diario.ler()).diario.fechamentos.length, 0)
+  const vazio = { codigo: '', adesivo: null, marca: null }
+  const volta = await c.importar(folha([{ dia: '2026-05-10', papel: vazio }, { dia: '2026-05-11', papel: vazio }], { dia: '2026-05-10', desfeita: true }))
+  assert.deepEqual(ficha(volta, HOJE), ficha(FICTICIO, HOJE)) // desfazer deixa a ficha igual, e o histórico fica
+  assert.equal(await n(), agora + 2)
+})
+
+test('o papel importado pode ser corrigido depois de uma observação, e o dia fica aberto', async () => {
+  await apagarDiario(db, ela)
+  const c = como(ela).diario, dia = '2026-07-01'
+  await c.importar(folha([{ dia, papel: seco }]))
+  await c.anotar(nova({ dia }))
+  const d = ficha(await c.importar(folha([{ dia, papel: { codigo: '8C x1', adesivo: 'bebê branco', marca: null } }])), HOJE).find((x) => x.dia === dia)!
+  assert.deepEqual([d.aberto, d.sugestao.codigo], [true, '8C x1'])
+})
+
+test('ler a ficha nunca grava, e leitura fora do formato vira nada', async () => {
+  const antes = await db.$count(fechamento)
+  const ler = (x: unknown) => como(ela, { lerFicha: async () => x }).ficha.ler({ jpeg: JPEG })
+  const casa = { data: '01/05', codigo: '0 AD', adesivo: 'verde', marca: null, certeza: true }
+  assert.deepEqual(await ler({ legivel: true, casinhas: [casa] }), [casa])
+  for (const ruim of [
+    { legivel: false, casinhas: [casa] }, { legivel: true, casinhas: [] }, { legivel: true, casinhas: Array(36).fill(casa) },
+    { legivel: true, casinhas: [{ ...casa, adesivo: 'azul' }] }, { legivel: true, casinhas: [{ ...casa, fertil: false }] }, 'seguro', null,
+  ]) assert.equal(await ler(ruim), null)
+  assert.equal(await db.$count(fechamento), antes)
+})
+
+test('o lembrete toca uma vez por noite, na hora dela, e só com o dia aberto', async () => {
+  const c = como(ela).lembrete, tocados: string[] = []
+  let resposta: 'foi' | 'sumiu' | 'falhou' = 'foi'
+  const chamar = (hora: number, hoje = HOJE) => lembrar(db, { hoje, hora, avisar: async (e) => { tocados.push(e); return resposta } })
+  assert.deepEqual(await c.ler({ endereco: null }), { chave: 'publica', hora: null })
+  await c.ligar({ endereco: IPHONE, hora: 22 })
+  assert.equal((await c.ler({ endereco: IPHONE })).hora, 22)
+  assert.equal((await como(outra).lembrete.ler({ endereco: IPHONE })).hora, null)
+  await chamar(21); assert.equal(tocados.length, 0)
+  resposta = 'falhou'; await chamar(22); resposta = 'foi'
+  await chamar(23); await chamar(23); assert.deepEqual(tocados, [IPHONE, IPHONE]) // falhou às 22, foi às 23, não repetiu
+
+  const { diario } = await como(ela).diario.ler(), { sugestao } = ficha(diario, HOJE).at(-1)!
+  await db.update(lembrete).set({ enviado: null })
+  await como(ela).diario.fechar({ id: uuid(), dia: HOJE, papel: sugestao, ficou: 'app', vista: sugestao })
+  assert.equal((await chamar(23)).fechado, 1); assert.equal(tocados.length, 2)
+  await como(ela).diario.anotar(nova()); await chamar(23); assert.equal(tocados.length, 3) // reabriu à noite
+
+  await como(outra).lembrete.desligar({ endereco: IPHONE }) // não é dela
+  assert.equal((await c.ler({ endereco: IPHONE })).hora, 22)
+  resposta = 'sumiu'; await chamar(22, '2026-07-15'); assert.equal((await c.ler({ endereco: IPHONE })).hora, null)
+})
+
+test('o servidor só aceita endereço dos serviços de aviso', async () => {
+  for (const endereco of ['http://web.push.apple.com/x', 'https://localhost/x', 'https://push.apple.com.exemplo.com/x', 'https://web.push.apple.com:8080/x', 'https://exemplo.com/.push.apple.com', 'https://a@exemplo.com/web.push.apple.com'])
+    await assert.rejects(como(ela).lembrete.ligar({ endereco, hora: 21 }), erro('BAD_REQUEST'), endereco)
+  await assert.rejects(como(ela).lembrete.ligar({ endereco: IPHONE, hora: 3 as 21 }), erro('BAD_REQUEST'))
 })

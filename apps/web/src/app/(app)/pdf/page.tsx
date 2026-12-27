@@ -1,5 +1,5 @@
 'use client'
-import { curta, diaMes, traduzir, valendo } from '@goiaba/regras'
+import { curta, diaMes, semRelacao, traduzir, valendo } from '@goiaba/regras'
 import { Adesivo } from '@goiaba/ui/adesivo'
 import { Botao } from '@goiaba/ui/botao'
 import { Campo, Marcar } from '@goiaba/ui/campo'
@@ -20,7 +20,6 @@ export default function Pdf() {
   const [notas, setNotas] = useState(false)
   const invertido = !!de && !!ate && de > ate
   const lista = invertido || !de || !ate ? [] : dias.filter((d) => d.dia >= de && d.dia <= ate)
-  const semRelacao = (c: string) => (relacoes ? c : c.split(' ').filter((p) => p !== 'I').join(' '))
 
   return (
     <div className="lg:grid lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start lg:gap-10">
@@ -45,7 +44,7 @@ export default function Pdf() {
           <thead className="text-muted-foreground"><tr><th scope="col" className="py-2 pr-3 font-semibold">Dia</th><th scope="col" className="py-2 pr-4 font-semibold">Adesivo</th><th scope="col" className="py-2 font-semibold">Código e sentido</th></tr></thead>
           <tbody className="divide-y">
             {lista.map((d) => {
-              const c = semRelacao(d.codigo)
+              const c = relacoes ? d.codigo : semRelacao(d.codigo)
               const nota = notas && valendo(diario, d.dia).map((r) => r.nota).filter(Boolean).join(' ')
               return (
                 <tr key={d.dia} className="break-inside-avoid border-t align-top">

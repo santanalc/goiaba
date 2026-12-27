@@ -3,17 +3,17 @@ import { curta, diaMes, longa, traduzir } from '@goiaba/regras'
 import { Adesivo } from '@goiaba/ui/adesivo'
 import { botao } from '@goiaba/ui/botao'
 import { Cartao, Vazio } from '@goiaba/ui/superficie'
-import { FileDown } from 'lucide-react'
+import { ChevronRight, FileDown, Images } from 'lucide-react'
 import Link from 'next/link'
 import { useDiario } from '@/components/diario'
 import { Topo } from '@/components/navegacao'
 
 export default function Ficha() {
   const { diario, dias, hoje } = useDiario()
-  if (!diario.registros.length) return (
+  if (!diario.registros.length && !dias.some((d) => d.fechado)) return (
     <>
       <Topo titulo="Ficha" />
-      <Cartao className="mx-auto max-w-xl"><Vazio imagem="/ilustracoes/ficha-vazia.webp" titulo="Sua ficha começa hoje" acao={<Link href="/" className={botao()}>Anotar a primeira</Link>}>Cada dia fechado vira um quadrinho aqui, com o código e o adesivo.</Vazio></Cartao>
+      <Cartao className="mx-auto max-w-xl"><Vazio imagem="/ilustracoes/ficha-vazia.webp" titulo="Sua ficha começa hoje" acao={<div className="flex flex-wrap justify-center gap-2"><Link href="/" className={botao()}>Anotar a primeira</Link><Link href="/importar" className={botao({ variante: 'contorno' })}>Trazer do papel</Link></div>}>Cada dia fechado vira um quadrinho aqui, com o código e o adesivo.</Vazio></Cartao>
     </>
   )
   return (
@@ -42,6 +42,7 @@ export default function Ficha() {
           </section>
         )
       })}
+      <Link href="/importar" className="aperta flex min-h-14 items-center gap-3 rounded-xl bg-card px-5 font-semibold shadow-cartao hover:bg-muted"><Images aria-hidden className="size-5 text-muted-foreground" />Trazer linhas antigas do papel<ChevronRight aria-hidden className="ml-auto size-5 text-muted-foreground" /></Link>
     </>
   )
 }

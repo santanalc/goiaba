@@ -76,6 +76,8 @@ test('dia sem registro nunca vira seco e reabre a contagem', () =>
     'verde', 'sem adesivo', 'verde com bebê 1', 'verde com bebê 2', 'verde com bebê 3', 'verde',
   ]))
 
+test('com dois sangramentos no mesmo texto vale o mais forte', () => assert.equal(ler('VL 0 x1 M 2 x1').codigo, 'M 2 x1'))
+
 test('só dor ou relação anotada não é sinal: fica sem adesivo', () => {
   for (const c of ['AP', 'I']) {
     assert.equal(fichar([c])[0].adesivo, null)

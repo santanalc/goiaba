@@ -47,6 +47,25 @@ export const vista = z.strictObject({
   sangue: z.boolean().describe('Se há algo vermelho, rosado ou marrom que pode ser sangue'),
 })
 
+/** O que vale numa casinha da ficha: o que ela copia e o que a foto da ficha pode mostrar. */
+export const papel = z.strictObject({
+  codigo: z.string().trim().max(40),
+  adesivo: z.enum(['vermelho', 'bebê branco', 'verde com bebê', 'verde', 'amarelo']).nullable(),
+  marca: z.enum(['P', '1', '2', '3']).nullable(),
+})
+export const CASINHAS = 35
+/** Uma linha da ficha de papel, lida de uma foto. É só cópia: nada aqui interpreta o dia. */
+export const linhaLida = z.strictObject({
+  legivel: z.boolean().describe('false quando a foto está escura, tremida ou longe demais, não mostra uma linha de casinhas, ou mostra mais de uma linha'),
+  casinhas: z.array(z.strictObject({
+    data: z.string().max(12).nullable().describe('A data escrita na casinha, como dd/mm. null quando não há ou não dá para ler.'),
+    codigo: papel.shape.codigo.describe('O código escrito, letra por letra, com espaço entre as partes. Vazio quando não há.'),
+    adesivo: papel.shape.adesivo.describe('null quando não há adesivo'),
+    marca: papel.shape.marca.describe('Letra P ou número escrito no adesivo. null quando não há.'),
+    certeza: z.boolean().describe('false se qualquer parte da casinha deixou dúvida'),
+  })).max(CASINHAS),
+})
+
 /** Tudo o que o agente pode devolver. Cada ferramenta dele produz um destes. */
 export const leitura = z.discriminatedUnion('tipo', [
   z.strictObject({ tipo: z.literal('observação'), campos: lida }),

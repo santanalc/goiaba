@@ -51,7 +51,7 @@ node .claude/skills/verify-goiaba/scripts/goiaba.mjs provar                     
 node .claude/skills/verify-goiaba/scripts/goiaba.mjs provar fechar-o-dia conversa # só essas
 ```
 
-Jornadas: `registrar`, `conversa`, `fechar-o-dia`, `ficha-e-pdf`, `entrar`, `movimento` e `telas`. As cinco primeiras estão explicadas em [features/README.md](features/README.md). `movimento` anota cada transição que começa: confere que passos, aviso, cartão e adesivo se mexem quando devem, que voltar para uma aba não repete nada e que, com movimento reduzido, nada muda de lugar nem de tamanho. `telas` passa por todas as telas em cinco tamanhos e procura estouro lateral, alvo menor que 44px e erro no console.
+Jornadas: `registrar`, `conversa`, `fechar-o-dia`, `ficha-e-pdf`, `importar`, `lembrete`, `entrar`, `movimento` e `telas`. As sete primeiras estão explicadas em [features/README.md](features/README.md). `movimento` anota cada transição que começa: confere que passos, aviso, cartão e adesivo se mexem quando devem, que voltar para uma aba não repete nada e que, com movimento reduzido, nada muda de lugar nem de tamanho. `telas` passa por todas as telas em cinco tamanhos e procura estouro lateral, alvo menor que 44px e erro no console.
 
 O código está em [scripts/jornadas.mjs](scripts/jornadas.mjs). Para uma mudança nova, escreva a checagem lá, na jornada da função, e atualize o arquivo do mapa. Use nomes acessíveis:
 
@@ -59,7 +59,7 @@ O código está em [scripts/jornadas.mjs](scripts/jornadas.mjs). Para uma mudan�
 - `getByRole('group', { name: 'Tinha muco?' })` para cada pergunta, com `getByText('Sim', { exact: true })` dentro
 - `[aria-label="Observações de hoje"]`, `[aria-label="Nova observação"]`, `getByRole('log')` na conversa
 - `getByLabel('Escreva como foi')`, `getByLabel('Código')`
-- Rotas: `/`, `/conversa`, `/ficha`, `/dia/AAAA-MM-DD`, `/fechar/AAAA-MM-DD`, `/pdf`, `/ajustes`, `/duvidas`, `/entrar`
+- Rotas: `/`, `/conversa`, `/ficha`, `/dia/AAAA-MM-DD`, `/fechar/AAAA-MM-DD`, `/pdf`, `/ajustes`, `/duvidas`, `/importar`, `/entrar`
 
 As regras puras (código, adesivo, contagem) têm testes próprios, mais rápidos: `bun run test`. Mudou uma regra, rode os dois.
 
@@ -77,10 +77,10 @@ Regras da prova:
 - Use a tela. Não grave no banco para simular uma ação dela, nem chame a rota da API no lugar do botão.
 - Mostre a ação e o estado que resultou, não só a última tela.
 - Confira o banco além da tela. Várias regras do Goiaba só aparecem lá, como guardar o registro antigo ao corrigir.
-- Só o modelo de IA é falso, porque ele já é uma fronteira externa: `MODELO=falso` para as frases e um servidor local (`FOTO_URL`) para as fotos. O agente, o login e o banco são os de verdade.
+- Só o que é de fora é falso: `MODELO=falso` para as frases e um servidor local no lugar da Anthropic (`FOTO_URL`) e da Apple (`AVISO_URL`). O agente, o login e o banco são os de verdade.
 - Abra as fotos. Uma checagem de texto não vê um aviso cobrindo um botão.
 
-O que esta prova **não** cobre: iPhone real, a sensação do movimento na mão, Face ID real, teclado do iPhone sobre a conversa, leitura de frases com o Haiku (`bun run avaliar`, cobrado), leitura de fotos com o Haiku, a câmera e o formato HEIC, envio de e-mail, Vercel e Neon. Diga isso quando a mudança tocar nesses pontos.
+O que esta prova **não** cobre: iPhone real, a sensação do movimento na mão, Face ID real, teclado do iPhone sobre a conversa, leitura de frases com o Haiku (`bun run avaliar`, cobrado), leitura de fotos e da ficha de papel com o Haiku, o aviso chegando pela Apple, o cron da Vercel, a câmera e o formato HEIC, envio de e-mail, Vercel e Neon. Diga isso quando a mudança tocar nesses pontos.
 
 ## Cleanup
 
@@ -97,7 +97,7 @@ Encerra o grupo de processos que `subir` abriu e depois procura, pelo caminho da
 
 - [scripts/goiaba.mjs](scripts/goiaba.mjs): `subir`, `doutor`, `provar [jornada…]`, `descer [--tudo]`. Sai com 0 quando deu certo e 1 quando falhou.
 - [scripts/jornadas.mjs](scripts/jornadas.mjs): as jornadas. É chamado por `provar`.
-- [scripts/modelo-falso.mjs](scripts/modelo-falso.mjs): o servidor que faz o papel da Anthropic na parte `foto`.
+- [scripts/modelo-falso.mjs](scripts/modelo-falso.mjs): o servidor que faz o papel da Anthropic e da Apple. Um só para todas as jornadas.
 - [scripts/sobras.mjs](scripts/sobras.mjs): procura um texto em tudo o que o agente guardou. É chamado pela jornada `conversa`.
 
 Para manter o mapa em dia quando o app mudar: `/pstack:maintain-verification-skill`.

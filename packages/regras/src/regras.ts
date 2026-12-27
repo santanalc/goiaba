@@ -5,7 +5,7 @@
 // Mudou uma conta ou um código? Mude a versão: ela fica gravada em cada registro.
 
 export const TABELA = {
-  versao: '1',
+  versao: '2',
   sangramento: {
     H: 'fluxo intenso',
     M: 'fluxo moderado',
@@ -65,20 +65,21 @@ function lerSinal(parte: string) {
   return { base, letras, vezes: m[4], semCor, tipo }
 }
 
+const separar = (texto: string) => texto.toUpperCase().replace(/\s+(?=(?:X\d+|AD)(?:\s|$))/g, '').split(/\s+/).filter(Boolean)
+
+/** O papel pode trazer rabisco ou código que a tabela não tem. Cada parte assim vira '?', que nunca fecha como seco. */
+export const tolerar = (texto: string) => separar(texto).map((p) => { try { ler(p); return p } catch { return '?' } }).join(' ')
+
 /**
  * Lê o que foi anotado num dia ('VL 0AD', '10KL AD', '6Y x1 0AD') e fica com o sinal mais fértil.
  * '?' é uma observação pela metade: ela pode ser mais fértil que o resto, então o dia não fecha como seco.
  */
 export function ler(texto: string) {
-  const partes = texto
-    .toUpperCase()
-    .replace(/\s+(?=(?:X\d+|AD)(?:\s|$))/g, '')
-    .split(/\s+/)
-    .filter(Boolean)
-  const sangue = partes.find((p) => p in TABELA.sangramento)
+  const partes = separar(texto)
+  const sangue = Object.keys(TABELA.sangramento).find((s) => partes.includes(s)) // a tabela vai do mais forte ao mais fraco
   const outros = partes.filter((p) => p in TABELA.outros)
   const lido = partes
-    .filter((p) => p !== '?' && p !== sangue && !outros.includes(p))
+    .filter((p) => p !== '?' && !(p in TABELA.sangramento) && !outros.includes(p))
     .map(lerSinal)
     .sort((a, b) => PESO[b.tipo] - PESO[a.tipo] || SINAIS.indexOf(b.base) - SINAIS.indexOf(a.base))
     .at(0)
@@ -114,23 +115,29 @@ export function ler(texto: string) {
  * `linhas` são as posições em que ela começou uma linha nova por causa da menstruação. O sangramento que
  * começa ali e segue sem falhar é o fluxo; qualquer outro é incomum e abre contagem de 3 (D-6).
  *
+ * `marcas` são as que ela copiou da ficha de papel. O papel pode saber de um dia que o app não conhece, então
+ * a marca abre ou estica a contagem e nunca encurta a das regras.
+ *
  * Fora daqui: adesivo amarelo (K), que o app nunca sugere, e ápice duplo (G).
  * ponytail: três dias de muco não-ápice abrem contagem em qualquer fase; a legenda pede só antes do ápice.
  * Erra para o lado mais fértil. Separar as fases se os 30 dias com o papel mostrarem diferença.
  */
-export function fichar(dias: string[], linhas: number[] = []) {
+export function fichar(dias: string[], linhas: number[] = [], marcas: (Marca | null)[] = []) {
   const lidos = dias.map(ler)
   const apice = lidos.map((d) => d.tipo === 'ápice' || d.tipo === 'dúvida')
   let desde = Infinity // dias desde o último muco que abre contagem
   let seguidos = 0 // dias seguidos de não-ápice fora da contagem
   let fluxo = false // sangramento que começou junto com a linha
+  let doPapel = false // a contagem atual segue um número do papel: o dia que a abriu pode estar fora do app
 
   return lidos.map(({ codigo, tipo, vermelho, semRegistro, falta }, i) => {
     desde++
     seguidos = tipo === 'não-ápice' && (seguidos > 0 || desde > 3) ? seguidos + 1 : 0
     fluxo = vermelho && (fluxo || linhas.includes(i))
     const incomum = vermelho && !fluxo
-    if (apice[i] || seguidos >= 3 || incomum) desde = 0
+    if (apice[i] || seguidos >= 3 || incomum || marcas[i] === 'P') { desde = 0; doPapel = false }
+    const numero = Number(marcas[i] ?? NaN) // P também dá NaN
+    if (numero < desde) { desde = numero; doPapel = true }
     const contando = desde >= 1 && desde <= 3
 
     const adesivo: Adesivo | null =
@@ -143,8 +150,8 @@ export function fichar(dias: string[], linhas: number[] = []) {
       contando ? (String(desde) as Marca)
       : tipo === 'ápice' && [1, 2, 3].every((n) => apice[i + n] === false) ? 'P'
       : null
-    /** posição do dia que abriu a contagem */
-    const origem = contando ? i - desde : null
+    /** posição do dia que abriu a contagem; null também quando só o papel sabe */
+    const origem = contando && !doPapel ? i - desde : null
     return { codigo, adesivo, marca, falta, origem, incomum }
   })
 }

@@ -3,8 +3,8 @@
 //   bun run preparar teste@goiaba.local --ficticio  diário fictício, com o último dia em hoje
 import { diaDeHoje } from '@goiaba/regras'
 import { execFileSync } from 'node:child_process'
-import { randomBytes } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { generateKeyPairSync, randomBytes } from 'node:crypto'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { abrirBanco, criarConta, migrar, semear, temRegistro } from '../packages/db/src/migrar.ts'
 
@@ -34,6 +34,12 @@ MODELO=falso
 ANTHROPIC_API_KEY=
 `, { mode: 0o600 })
 }
+// Segredos que chegaram depois da primeira versão: entram em quem já tinha o arquivo.
+const faltando = Object.entries({
+  AVISO_CHAVE: () => generateKeyPairSync('ec', { namedCurve: 'prime256v1' }).privateKey.export({ format: 'der', type: 'pkcs8' }).toString('base64url'),
+  CRON_SECRET: segredo,
+}).filter(([nome]) => !new RegExp(`^${nome}=.`, 'm').test(readFileSync(env, 'utf8')))
+if (faltando.length) appendFileSync(env, `\n${faltando.map(([nome, criar]) => `${nome}=${criar()}`).join('\n')}\n`)
 try { pg('pg_ctl', '-D', dados, 'status') } catch {
   pg('pg_ctl', '-D', dados, '-l', join(local, 'pg.log'), '-w', '-o', `-p ${PORTA} -c listen_addresses=127.0.0.1 -c unix_socket_directories=''`, 'start')
 }

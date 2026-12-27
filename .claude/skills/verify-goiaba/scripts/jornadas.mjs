@@ -1,5 +1,6 @@
 // As jornadas do mapa em ../features. Cada uma usa contas novas, então todas rodam juntas.
 import { AsyncLocalStorage } from 'node:async_hooks'
+import { createPublicKey, verify } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { chromium, webkit } from 'playwright'
@@ -8,7 +9,7 @@ import { comExif, ligarModelo, medidas } from './modelo-falso.mjs'
 import { sobrou } from './sobras.mjs'
 
 const { abrirBanco, criarConta, semear } = await abrir()
-let db, safari, chrome, fila, contas
+let db, safari, chrome, fila, contas, modelo
 const uma = async (q) => (await db.execute(q)).rows
 const contar = async (id, t = 'registro') => Number((await uma(`select count(*) n from ${t} where user_id='${id}'`))[0].n)
 /** Um login por vez: o código sai sempre no mesmo arquivo. */
@@ -46,8 +47,8 @@ function caso(nome, pasta) {
       fechamentos: await uma(`select dia, papel, sugestao, ficou, diferente from fechamento where user_id='${p.conta.id}' order by ordem desc limit 2`),
       linhas: await uma(`select dia, desfeita from linha where user_id='${p.conta.id}' order by ordem desc limit 4`),
     }, null, 1)),
-    async pagina({ w = 390, h = 844, vazia, quebra, ...x } = {}) {
-      const ctx = await safari.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: true, ...x })
+    async pagina({ w = 390, h = 844, vazia, quebra, motor = safari, ...x } = {}) {
+      const ctx = await motor.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: true, ...x })
       const dela = await conta(vazia)
       await naFila(async () => {
         await db.execute('delete from rate_limit')
@@ -72,6 +73,16 @@ function caso(nome, pasta) {
 const itens = (p) => p.locator('[aria-label="Observações de hoje"]').first()
 const botao = (l, name, exact = true) => l.getByRole('button', { name, exact })
 const grupo = (l, name) => l.getByRole('group', { name })
+/** Procura um texto em todas as linhas de todas as tabelas. */
+const noBanco = async (x) => (await Promise.all((await uma(`select table_name n from information_schema.tables where table_schema='public'`)).map(({ n }) => uma(`select 1 from "${n}" t where strpos(t::text, '${x}') > 0 limit 1`)))).some((l) => l.length)
+/** Um desenho em JPEG, com a marca que a câmera poria no EXIF. */
+const fotografar = async (p, width, height, html, marca) => {
+  const estudio = await p.context().newPage()
+  await estudio.setViewportSize({ width, height }); await estudio.setContent(html)
+  const buffer = comExif(await estudio.screenshot({ type: 'jpeg', quality: 90 }), marca)
+  await estudio.close()
+  return { name: 'IMG_0001.jpg', mimeType: 'image/jpeg', buffer }
+}
 const semRede = async (p) => { p.quebra = true; await p.context().setOffline(true); await p.evaluate(() => dispatchEvent(new Event('offline'))) }
 
 const JORNADAS = {
@@ -271,81 +282,73 @@ const JORNADAS = {
         ok('nem no registro do servidor', !readFileSync(LOG, 'utf8').includes(marca))
       }),
       parte('foto', async () => {
-        const modelo = await ligarModelo()
-        try {
-          const p = await pagina({ quebra: true }), marca = `gps${process.pid}` // uma das fotos falha de propósito
-          const estudio = await p.context().newPage()
-          await estudio.setViewportSize({ width: 1000, height: 750 })
-          await estudio.setContent('<body style="margin:0;background:#e9e4dc"><div style="position:absolute;inset:90px 140px;background:#faf8f4;box-shadow:0 8px 30px #0003;transform:rotate(-3deg)"></div><div style="position:absolute;left:400px;top:300px;width:220px;height:130px;border-radius:55% 45% 60% 40%;background:#f1ead9;box-shadow:inset -8px -8px 18px #cfc4a855"></div>')
-          const arquivo = { name: 'IMG_0001.jpg', mimeType: 'image/jpeg', buffer: comExif(await estudio.screenshot({ type: 'jpeg', quality: 90 }), marca) }
-          await estudio.close()
-          await p.goto(U + '/conversa')
-          const antes = await contar(p.conta.id), log = p.getByRole('log'), certo = botao(p, 'Está certo'), imagem = log.getByRole('img', { name: 'Foto que você enviou' })
-          const manda = async (gatilho, resposta) => {
-            modelo.resposta = resposta
-            const [escolha] = await Promise.all([p.waitForEvent('filechooser'), gatilho.click()])
-            await escolha.setFiles(arquivo)
-          }
-          const camera = botao(p, 'Enviar uma foto'), viu = { nitida: true, muco: true, cor: 'branco turvo', sangue: false }
+        const p = await pagina({ quebra: true }), marca = `gps${process.pid}` // uma das fotos falha de propósito
+        const arquivo = await fotografar(p, 1000, 750, '<body style="margin:0;background:#e9e4dc"><div style="position:absolute;inset:90px 140px;background:#faf8f4;box-shadow:0 8px 30px #0003;transform:rotate(-3deg)"></div><div style="position:absolute;left:400px;top:300px;width:220px;height:130px;border-radius:55% 45% 60% 40%;background:#f1ead9;box-shadow:inset -8px -8px 18px #cfc4a855"></div>', marca)
+        await p.goto(U + '/conversa')
+        const antes = await contar(p.conta.id), log = p.getByRole('log'), certo = botao(p, 'Está certo'), imagem = log.getByRole('img', { name: 'Foto que você enviou' })
+        const manda = async (gatilho, resposta) => {
+          modelo.foto.resposta = resposta
+          const [escolha] = await Promise.all([p.waitForEvent('filechooser'), gatilho.click()])
+          await escolha.setFiles(arquivo)
+        }
+        const camera = botao(p, 'Enviar uma foto'), viu = { nitida: true, muco: true, cor: 'branco turvo', sangue: false }
 
-          await camera.click()
-          const d = p.getByRole('dialog')
-          ok('antes da primeira foto, diz para onde ela vai', await ve(d.getByText(/A foto vai para a Anthropic/)) && await ve(d.getByText(/Nunca o corpo/)))
-          await p.waitForTimeout(350); await foto(p, 'aviso'); await aria(p, 'aviso')
-          await manda(botao(d, 'Entendi, escolher foto'), viu)
-          await certo.waitFor(); await p.waitForTimeout(400); await foto(p, 'proposta'); await aria(p, 'proposta')
-          ok('a foto não vira registro sozinha', await contar(p.conta.id) === antes && await imagem.isVisible())
-          ok('o que foi visto vem marcado', await grupo(p, 'Tinha muco?').getByLabel('Sim', { exact: true }).isChecked() && await grupo(p, 'Que cor era?').getByLabel('Branco turvo').isChecked())
-          ok('sensação, escorregar e elástico ficam para ela', await grupo(p, 'Ao se limpar, a sensação era').getByLabel('Não sei').isChecked() && await grupo(p, 'O papel escorregou?').getByLabel('Não sei').isChecked() && await grupo(p, 'Quanto esticou entre os dedos?').getByLabel('Não sei').isChecked())
+        await camera.click()
+        const d = p.getByRole('dialog')
+        ok('antes da primeira foto, diz para onde ela vai', await ve(d.getByText(/A foto vai para a Anthropic/)) && await ve(d.getByText(/Nunca o corpo/)))
+        await p.waitForTimeout(350); await foto(p, 'aviso'); await aria(p, 'aviso')
+        await manda(botao(d, 'Entendi, escolher foto'), viu)
+        await certo.waitFor(); await p.waitForTimeout(400); await foto(p, 'proposta'); await aria(p, 'proposta')
+        ok('a foto não vira registro sozinha', await contar(p.conta.id) === antes && await imagem.isVisible())
+        ok('o que foi visto vem marcado', await grupo(p, 'Tinha muco?').getByLabel('Sim', { exact: true }).isChecked() && await grupo(p, 'Que cor era?').getByLabel('Branco turvo').isChecked())
+        ok('sensação, escorregar e elástico ficam para ela', await grupo(p, 'Ao se limpar, a sensação era').getByLabel('Não sei').isChecked() && await grupo(p, 'O papel escorregou?').getByLabel('Não sei').isChecked() && await grupo(p, 'Quanto esticou entre os dedos?').getByLabel('Não sei').isChecked())
 
-          const [pedido] = modelo.pedidos, corpo = JSON.parse(pedido.corpo), dados = corpo.messages[0].content[0].source, jpeg = Buffer.from(dados.data, 'base64')
-          const [w, h] = medidas(jpeg)
-          ok(`vai um JPEG de até 1280 px (foi ${w}×${h}, de ${medidas(arquivo.buffer).join('×')})`, dados.media_type === 'image/jpeg' && Math.max(w, h) === 1280 && Math.max(...medidas(arquivo.buffer)) > 1280)
-          ok('sem o que a câmera anexa', arquivo.buffer.includes(marca) && !jpeg.includes(marca)) // o WebKit escreve um EXIF próprio, só com o tamanho da imagem
-          const semFoto = pedido.corpo.replace(dados.data, '')
-          ok('sem conta, e-mail nem dia dela', ![p.conta.id, p.conta.email, HOJE].some((x) => semFoto.includes(x)))
-          ok('pede o Haiku com formato fixo, e com a chave de prova', corpo.model === 'claude-haiku-5-5' && corpo.output_config.format.type === 'json_schema' && pedido.chave === 'Bearer de-prova')
+        const [pedido] = modelo.foto.pedidos, corpo = JSON.parse(pedido.corpo), dados = corpo.messages[0].content[0].source, jpeg = Buffer.from(dados.data, 'base64')
+        const [w, h] = medidas(jpeg)
+        ok(`vai um JPEG de até 1280 px (foi ${w}×${h}, de ${medidas(arquivo.buffer).join('×')})`, dados.media_type === 'image/jpeg' && Math.max(w, h) === 1280 && Math.max(...medidas(arquivo.buffer)) > 1280)
+        ok('sem o que a câmera anexa', arquivo.buffer.includes(marca) && !jpeg.includes(marca)) // o WebKit escreve um EXIF próprio, só com o tamanho da imagem
+        const semFoto = pedido.corpo.replace(dados.data, '')
+        ok('sem conta, e-mail nem dia dela', ![p.conta.id, p.conta.email, HOJE].some((x) => semFoto.includes(x)))
+        ok('pede o Haiku com formato fixo, e com a chave de prova', corpo.model === 'claude-haiku-5-5' && corpo.output_config.format.type === 'json_schema' && pedido.chave === 'Bearer de-prova')
 
-          await grupo(p, 'Ao se limpar, a sensação era').getByText('Úmida', { exact: true }).click(); await certo.click()
-          ok('mostra que guardou e apaga a foto', await ve(p.getByText('Guardada no diário')) && await ve(log.getByText('Foto apagada')) && !await imagem.count() && !(await p.content()).includes('data:image/jpeg'))
-          const [r] = await uma(`select campos, origem from registro where user_id='${p.conta.id}' order by ordem desc limit 1`)
-          ok('o banco tem a origem e só o que ela confirmou', r.origem === 'foto' && r.campos.sensacao === 'úmida' && r.campos.cor === 'branco turvo' && r.campos.lubrificante === null && r.campos.estica_cm === null)
-          await p.waitForTimeout(350); await foto(p, 'guardada'); await banco(p, 'guardada')
+        await grupo(p, 'Ao se limpar, a sensação era').getByText('Úmida', { exact: true }).click(); await certo.click()
+        ok('mostra que guardou e apaga a foto', await ve(p.getByText('Guardada no diário')) && await ve(log.getByText('Foto apagada')) && !await imagem.count() && !(await p.content()).includes('data:image/jpeg'))
+        const [r] = await uma(`select campos, origem from registro where user_id='${p.conta.id}' order by ordem desc limit 1`)
+        ok('o banco tem a origem e só o que ela confirmou', r.origem === 'foto' && r.campos.sensacao === 'úmida' && r.campos.cor === 'branco turvo' && r.campos.lubrificante === null && r.campos.estica_cm === null)
+        await p.waitForTimeout(350); await foto(p, 'guardada'); await banco(p, 'guardada')
 
-          await manda(camera, { nitida: true, muco: false, cor: null, sangue: false })
-          ok('não ver muco não quer dizer que não havia', await ve(log.getByText(/Isso não quer dizer que não havia/)) && await grupo(p, 'Tinha muco?').getByLabel('Não sei').isChecked())
-          ok('sem nenhuma resposta não deixa guardar', await certo.isDisabled())
-          await p.waitForTimeout(400); await foto(p, 'sem-muco')
-          await grupo(p, 'Ao se limpar, a sensação era').getByText('Seca', { exact: true }).click(); ok('com uma resposta deixa', await certo.isEnabled())
-          await botao(p, 'Descartar').click()
-          ok('descartar apaga a foto e não guarda', await ve(p.getByText('Descartada. Nada foi guardado.')) && !await imagem.count() && await contar(p.conta.id) === antes + 1)
+        await manda(camera, { nitida: true, muco: false, cor: null, sangue: false })
+        ok('não ver muco não quer dizer que não havia', await ve(log.getByText(/Isso não quer dizer que não havia/)) && await grupo(p, 'Tinha muco?').getByLabel('Não sei').isChecked())
+        ok('sem nenhuma resposta não deixa guardar', await certo.isDisabled())
+        await p.waitForTimeout(400); await foto(p, 'sem-muco')
+        await grupo(p, 'Ao se limpar, a sensação era').getByText('Seca', { exact: true }).click(); ok('com uma resposta deixa', await certo.isEnabled())
+        await botao(p, 'Descartar').click()
+        ok('descartar apaga a foto e não guarda', await ve(p.getByText('Descartada. Nada foi guardado.')) && !await imagem.count() && await contar(p.conta.id) === antes + 1)
 
-          await manda(camera, { ...viu, cor: null, sangue: true })
-          const fluxo = grupo(p, 'Parece sangue. Como estava o fluxo?'); await fluxo.waitFor()
-          ok('se parece sangue, pergunta antes de guardar', await certo.isDisabled())
-          await p.waitForTimeout(400); await foto(p, 'sangue')
-          await fluxo.getByText('Não era sangue').click(); await certo.click(); await log.getByText('Guardada no diário').nth(1).waitFor()
-          const [s] = await uma(`select campos from registro where user_id='${p.conta.id}' order by ordem desc limit 1`)
-          ok('“não era sangue” não vira sangramento, e a cor fica “não sei”', s.campos.sangue === null && s.campos.muco === 'sim' && s.campos.cor === null)
+        await manda(camera, { ...viu, cor: null, sangue: true })
+        const fluxo = grupo(p, 'Parece sangue. Como estava o fluxo?'); await fluxo.waitFor()
+        ok('se parece sangue, pergunta antes de guardar', await certo.isDisabled())
+        await p.waitForTimeout(400); await foto(p, 'sangue')
+        await fluxo.getByText('Não era sangue').click(); await certo.click(); await log.getByText('Guardada no diário').nth(1).waitFor()
+        const [s] = await uma(`select campos from registro where user_id='${p.conta.id}' order by ordem desc limit 1`)
+        ok('“não era sangue” não vira sangramento, e a cor fica “não sei”', s.campos.sangue === null && s.campos.muco === 'sim' && s.campos.cor === null)
 
-          await manda(camera, 'recusa')
-          ok('se o modelo recusa, as perguntas continuam', await ve(log.getByText('Não deu para ler esta foto. Como foi?')) && await certo.isDisabled())
-          await botao(p, 'Descartar').click(); await some(certo)
+        await manda(camera, 'recusa')
+        ok('se o modelo recusa, as perguntas continuam', await ve(log.getByText('Não deu para ler esta foto. Como foi?')) && await certo.isDisabled())
+        await botao(p, 'Descartar').click(); await some(certo)
 
-          await manda(camera, 'queda')
-          ok('se falha, a foto continua na tela', await ve(p.getByText(/Sua foto continua nesta tela/)) && await imagem.isVisible())
-          await p.waitForTimeout(400); await foto(p, 'falhou')
-          modelo.resposta = viu; await botao(p, 'Tentar de novo').click()
-          ok('tentar de novo olha', await ve(certo)); await botao(p, 'Descartar').click(); await some(certo)
-          await manda(camera, 'queda'); await botao(p, 'Apagar foto').click()
-          ok('ou ela apaga a foto', await some(imagem) && !await p.getByText(/Sua foto continua/).count())
+        await manda(camera, 'queda')
+        ok('se falha, a foto continua na tela', await ve(p.getByText(/Sua foto continua nesta tela/)) && await imagem.isVisible())
+        await p.waitForTimeout(400); await foto(p, 'falhou')
+        modelo.foto.resposta = viu; await botao(p, 'Tentar de novo').click()
+        ok('tentar de novo olha', await ve(certo)); await botao(p, 'Descartar').click(); await some(certo)
+        await manda(camera, 'queda'); await botao(p, 'Apagar foto').click()
+        ok('ou ela apaga a foto', await some(imagem) && !await p.getByText(/Sua foto continua/).count())
 
-          const pedaco = dados.data.slice(2000, 2080), tabelas = (await uma(`select table_name n from information_schema.tables where table_schema='public'`)).map((x) => x.n)
-          const noBanco = async (x) => (await Promise.all(tabelas.map((t) => uma(`select 1 from "${t}" t where strpos(t::text, '${x}') > 0 limit 1`)))).some((l) => l.length)
-          ok('a busca no banco enxerga o que existe', await noBanco(p.conta.email))
-          ok('nada da foto sobra no banco, no agente nem no registro do servidor', !await noBanco(pedaco) && !await sobrou(pedaco) && !readFileSync(LOG, 'utf8').includes(pedaco))
-          ok('o aviso da primeira foto não se repete', !await d.count() || !await d.isVisible())
-        } finally { await modelo.desligar() }
+        const pedaco = dados.data.slice(2000, 2080)
+        ok('a busca no banco enxerga o que existe', await noBanco(p.conta.email))
+        ok('nada da foto sobra no banco, no agente nem no registro do servidor', !await noBanco(pedaco) && !await sobrou(pedaco) && !readFileSync(LOG, 'utf8').includes(pedaco))
+        ok('o aviso da primeira foto não se repete', !await d.count() || !await d.isVisible())
       }),
     ]
   },
@@ -424,6 +427,205 @@ const JORNADAS = {
     }),
   ],
 
+  importar: ({ ok, foto, aria, banco, pagina, parte }) => {
+    const casa = (p, dia) => p.getByRole('button', { name: new RegExp(`, ${dia} de maio`) })
+    const copiar = async (d, codigo, adesivo, marca = 'Nenhuma') => {
+      await d.getByLabel('Código').fill(codigo); await d.getByText(adesivo, { exact: true }).click(); await grupo(d, 'Marca no adesivo').getByText(marca, { exact: true }).click()
+    }
+    const comecar = async (p, inicio, primeiro) => { await p.getByLabel('Data da primeira casinha').fill(inicio); await p.getByText(primeiro, { exact: true }).click() }
+    const importados = (p) => contar(p.conta.id, `(select * from fechamento where ficou='importado') x`)
+    return [
+      parte('digitar', async () => {
+        const p = await pagina(); await p.goto(U + '/ficha')
+        await p.getByRole('link', { name: 'Trazer linhas antigas do papel' }).click(); await p.waitForURL('**/importar')
+        ok('sem as duas respostas nada continua', await botao(p, 'Fotografar a linha').isDisabled() && await botao(p, 'Digitar sem foto').isDisabled())
+        await p.getByLabel('Data da primeira casinha').fill(HOJE)
+        ok('hoje é recusado com explicação', await ve(p.getByText('Escolha um dia do último ano, até ontem.')))
+        await comecar(p, '2026-05-20', 'Sim'); await foto(p, 'comeco'); await aria(p, 'comeco')
+        await botao(p, 'Digitar sem foto').click(); await casa(p, 20).waitFor()
+        ok('dia que já é do app não muda por aqui', await casa(p, 28).isDisabled() && /já no app/.test(await casa(p, 28).innerText()))
+        ok('nada preenchido não guarda', await botao(p, 'Guardar').isDisabled())
+        const d = p.getByRole('dialog')
+        await casa(p, 20).click(); await copiar(d, 'M', 'vermelho'); await p.waitForTimeout(400); await foto(p, 'casinha'); await aria(p, 'casinha')
+        await botao(d, 'Pronto, próxima').click()
+        ok('vai sozinha para o dia seguinte, em branco', await ve(d.getByRole('heading', { name: 'Papel de 21 de maio' })) && await d.getByLabel('Código').inputValue() === '')
+        await copiar(d, 'VL 0 AD', 'vermelho'); await botao(d, 'Pronto, próxima').click(); await ve(d.getByRole('heading', { name: 'Papel de 22 de maio' }))
+        await copiar(d, '0 AD', 'verde'); await botao(d, 'Pronto, próxima').click(); await ve(d.getByRole('heading', { name: 'Papel de 23 de maio' }))
+        await p.keyboard.press('Escape'); await some(p.locator('dialog[open]'))
+        await casa(p, 24).click(); await copiar(d, '0 rabisco', 'verde'); await botao(d, 'Pronto, próxima').click()
+        ok('código fora da legenda pede outra olhada', await ve(d.getByText('Este código não está na legenda. Olhe no papel.')) && await ve(d.getByRole('heading', { name: 'Papel de 24 de maio' })))
+        await p.waitForTimeout(400); await foto(p, 'confira')
+        await p.keyboard.press('Escape'); await some(p.locator('dialog[open]'))
+        ok('e trava o guardar até ela confirmar', await ve(p.getByText('Falta 1 casinha para conferir.')) && !await botao(p, /^Guardar/).count())
+        await botao(p, 'Conferir').click(); await botao(d, 'Está como no papel').click()
+        await some(p.locator('dialog[open]')) || await p.keyboard.press('Escape')
+        await casa(p, 25).click(); await copiar(d, '0 AD', 'bebê branco'); await botao(d, 'Pronto, próxima').click()
+        ok('código e adesivo que não combinam pedem outra olhada', await ve(d.getByText('O código e o adesivo não combinam. Olhe no papel.')))
+        await botao(d, 'Está como no papel').click(); await some(p.locator('dialog[open]')) || await p.keyboard.press('Escape')
+        await p.waitForTimeout(400); await foto(p, 'grade'); await aria(p, 'grade')
+        await botao(p, 'Guardar 5 dias').click()
+        ok('diz quantos dias entraram', await ve(p.getByText('5 dias entraram na ficha.')) && await ve(p.getByRole('heading', { name: 'Hoje é o dia 14 da linha?' })))
+        await p.waitForTimeout(400); await foto(p, 'guardada', { fullPage: true }); await aria(p, 'guardada')
+        const dias = await uma(`select dia::text, papel, ficou from fechamento where user_id='${p.conta.id}' and ficou='importado' order by dia`)
+        ok('o banco tem o que estava no papel', dias.map((x) => `${x.dia.slice(8)} ${x.papel.codigo}, ${x.papel.adesivo}`).join(' | ') === '20 M, vermelho | 21 VL 0 AD, vermelho | 22 0 AD, verde | 24 0 rabisco, verde | 25 0 AD, bebê branco')
+        ok('nenhuma observação foi inventada', await contar(p.conta.id, `(select * from registro where dia < '2026-05-28') x`) === 0)
+        ok('a linha começa onde ela disse', Number((await uma(`select count(*) n from linha where user_id='${p.conta.id}' and dia='2026-05-20' and not desfeita`))[0].n) === 1)
+        await banco(p, 'guardada')
+
+        await p.goto(U + '/ficha'); const naFicha = (dia) => p.locator(`a[href="/dia/2026-05-${dia}"]`)
+        ok('o dia em branco fica “?”, nunca seco', /\?/.test(await naFicha(23).innerText()))
+        await naFicha(22).scrollIntoViewIfNeeded(); await foto(p, 'na-ficha')
+        await naFicha(22).click()
+        ok('o dia diz de onde veio', await ve(p.getByText('Veio da sua ficha de papel.')))
+        await foto(p, 'dia', { fullPage: true })
+        await botao(p, 'Corrigir o que veio do papel').click(); await d.getByLabel('Código').fill('8C x1'); await d.getByText('bebê branco', { exact: true }).click(); await botao(d, 'Guardar correção').click()
+        ok('corrigir troca o que vale', await some(p.locator('dialog[open]')) && await ve(p.locator('main').getByText('8C x1').first()))
+        ok('e guarda o que estava antes', await ve(p.getByRole('heading', { name: 'Antes de corrigir' })) && Number((await uma(`select count(*) n from fechamento where user_id='${p.conta.id}' and dia='2026-05-22'`))[0].n) === 2)
+        await p.waitForTimeout(400); await foto(p, 'corrigido', { fullPage: true })
+        await botao(p, 'Anotar neste dia').click(); await d.getByText('Seca', { exact: true }).click(); await grupo(d, 'Tinha muco?').getByText('Não', { exact: true }).click(); await botao(d, 'Guardar observação').click()
+        ok('anotar por cima reabre o dia e ainda deixa corrigir o papel', await ve(p.getByText('Dia aberto', { exact: true })) && await ve(p.getByRole('heading', { name: 'Na ficha de papel' })) && await botao(p, 'Corrigir o que veio do papel').isVisible())
+        await p.waitForTimeout(400); await foto(p, 'anotado-por-cima', { fullPage: true })
+        await p.getByRole('button', { name: /^sem hora/i }).click(); await botao(d, 'Anular').click(); await botao(d, 'Anular observação').click()
+        ok('anular a observação traz o papel de volta', await ve(p.locator('main').getByText('8C x1', { exact: true })) && await ve(p.getByText('Veio da sua ficha de papel.')))
+        await p.goto(U + '/pdf'); await foto(p, 'pdf', { fullPage: true })
+      }),
+      parte('desfazer', async () => {
+        const p = await pagina({ vazia: true, quebra: true }); await p.goto(U + '/ficha')
+        await p.getByRole('link', { name: 'Trazer do papel' }).click(); await p.waitForURL('**/importar'); await comecar(p, '2026-05-20', 'Sim'); await botao(p, 'Digitar sem foto').click()
+        const d = p.getByRole('dialog'); await casa(p, 20).click(); await copiar(d, 'H', 'vermelho'); await botao(d, 'Pronto, próxima').click(); await ve(d.getByRole('heading', { name: 'Papel de 21 de maio' })); await p.keyboard.press('Escape'); await some(p.locator('dialog[open]'))
+        // a primeira resposta se perde depois de gravar
+        await p.route('**/api/rpc/diario/importar', async (r) => { await r.fetch(); await r.abort() }, { times: 1 })
+        await botao(p, 'Guardar 1 dia').click(); ok('resposta perdida: avisa e deixa tentar de novo', await ve(p.getByText(/Não consegui guardar/))); await foto(p, 'resposta-perdida'); await botao(p, 'Guardar 1 dia').click(); await ve(p.getByText('1 dia entrou na ficha.'))
+        await botao(p, 'Desfazer esta').click()
+        ok('desfazer volta ao começo', await ve(p.getByRole('heading', { name: 'Trazer do papel' })))
+        await p.goto(U + '/ficha')
+        ok('e a ficha fica como antes', await ve(p.getByText('Sua ficha começa hoje')))
+        const linhas = await uma(`select desfeita from linha where user_id='${p.conta.id}' order by ordem`)
+        ok('sem apagar nada do banco', await importados(p) >= 2 && linhas.map((l) => l.desfeita).join() === 'false,true')
+
+        await p.goto(U + '/importar'); await comecar(p, '2026-05-20', 'Não'); await botao(p, 'Digitar sem foto').click()
+        await casa(p, 20).click(); await copiar(d, '0 AD i', 'verde'); await botao(d, 'Pronto, próxima').click(); await ve(d.getByRole('heading', { name: 'Papel de 21 de maio' })); await p.keyboard.press('Escape'); await some(p.locator('dialog[open]'))
+        await botao(p, 'Guardar 1 dia').click(); await ve(p.getByText('1 dia entrou na ficha.'))
+        await p.goto(U + '/pdf'); await p.getByLabel('De', { exact: true }).fill('2026-05-20'); const linha = p.getByRole('row', { name: /^20\/05/ })
+        ok('o PDF esconde a relação que veio do papel', /0 AD/.test(await linha.innerText()) && !/relação|\bi\b/i.test(await linha.innerText()))
+        await p.getByText('Incluir relações').click(); ok('e mostra só se ela marcar', /\bi\b/.test(await linha.innerText()))
+        await p.goto(U + '/dia/2026-05-20'); await botao(p, 'Corrigir o que veio do papel').click(); await d.getByLabel('Código').fill(''); await d.getByRole('radio', { name: 'nenhum', exact: true }).click(); await botao(d, 'Guardar correção').click(); await p.waitForURL('**/ficha')
+        ok('limpar o dia mais antigo volta para a ficha', await ve(p.getByText('Sua ficha começa hoje')))
+      }),
+      parte('foto da linha', async () => {
+        const p = await pagina({ quebra: true }), marca = `gpsficha${process.pid}` // uma das fotos falha de propósito
+        const desenho = `<body style="margin:0;background:#cfc8bb"><div style="display:flex;margin:120px 40px;background:#fff">${['18/05 M', '19/05 VL 0 AD', '20/05 0 AD', '22/05 6PC x1', '23/05 8K? x2'].map((x, i) => `<div style="flex:1;height:420px;border:3px solid #333;font:44px cursive;padding:16px"><i style="display:block;width:130px;height:150px;margin:auto;background:${['#c33', '#c33', '#4a4', '#eee', '#eee'][i]}"></i>${x}</div>`).join('')}</div>`
+        const arquivo = await fotografar(p, 1500, 700, desenho, marca)
+        const cel = (data, codigo, adesivo, certeza = true) => ({ data, codigo, adesivo, marca: null, certeza })
+        const leu = { legivel: true, casinhas: [cel('18/05', 'M', 'vermelho'), cel('19/05', 'VL 0 AD', 'vermelho'), cel('20/05', '0 AD', 'verde'), cel('22/05', '6PC x1', 'bebê branco'), cel('23/05', '8K x2', 'bebê branco', false)] }
+        await p.goto(U + '/importar'); await comecar(p, '2026-05-18', 'Não')
+        const d = p.getByRole('dialog'), camera = botao(p, 'Fotografar a linha')
+        const manda = async (gatilho, resposta) => { modelo.ficha.resposta = resposta; const [escolha] = await Promise.all([p.waitForEvent('filechooser'), gatilho.click()]), volta = p.waitForEvent('requestfinished', (q) => q.url().endsWith('/ficha/ler')); await escolha.setFiles(arquivo); await volta }
+        await camera.click()
+        ok('antes da primeira foto, diz para onde ela vai e pede sem nome', await ve(d.getByText(/A foto vai para a Anthropic/)) && await ve(d.getByText(/sem o seu nome/)))
+        await p.waitForTimeout(400); await foto(p, 'aviso')
+        await manda(botao(d, 'Entendi, escolher foto'), { ...leu, legivel: false })
+        ok('foto ruim explica o que fazer', await ve(p.getByText(/Não deu para ler esta foto/)))
+        await manda(camera, 'recusa'); ok('recusa também', await ve(p.getByText(/Não deu para ler esta foto/)))
+        await manda(camera, 'queda'); ok('queda não perde as respostas', await ve(p.getByText(/A leitura falhou no caminho/)) && await p.getByLabel('Data da primeira casinha').inputValue() === '2026-05-18')
+        await foto(p, 'falhou')
+        await manda(camera, leu); await casa(p, 18).waitFor()
+        ok('mostra a foto ao lado do que foi lido', await p.getByRole('img', { name: 'Linha da ficha que você fotografou' }).isVisible() && await importados(p) === 0)
+        ok('data que não bate e dúvida pedem conferência', await ve(p.getByText('Faltam 2 casinhas para conferir.')))
+        await p.waitForTimeout(400); await foto(p, 'lida', { fullPage: true }); await aria(p, 'lida')
+
+        const pedido = modelo.ficha.pedidos.at(-1), corpo = JSON.parse(pedido.corpo), dados = corpo.messages[0].content[0].source, jpeg = Buffer.from(dados.data, 'base64')
+        const lado = Math.max(...medidas(jpeg)), semFoto = pedido.corpo.replace(dados.data, '')
+        ok(`vai um JPEG de até 2576 px (foi ${lado}, de ${medidas(arquivo.buffer)[0]})`, lado === 2576 && !jpeg.includes(marca))
+        ok('sem conta, e-mail nem data que ela escolheu', ![p.conta.id, p.conta.email, HOJE, '2026-05-18'].some((x) => semFoto.includes(x)))
+        ok('pede o Haiku com formato fixo', corpo.model === 'claude-haiku-5-5' && corpo.output_config.format.type === 'json_schema')
+
+        await botao(p, 'Conferir').click()
+        ok('diz qual data está no papel', await ve(d.getByText(/No papel parece estar escrito 22\/05, e aqui é 21\/05/)))
+        await p.waitForTimeout(400); await foto(p, 'data-errada')
+        await botao(d, 'Falta um dia antes deste').click()
+        ok('acrescentar o dia que faltou acerta os seguintes', await ve(p.getByText('Falta 1 casinha para conferir.')) && /em branco/.test(await casa(p, 21).innerText()) && /6PC x1/.test(await casa(p, 22).innerText()))
+        await botao(p, 'Conferir').click(); ok('a dúvida da leitura aparece', await ve(d.getByText('A leitura ficou em dúvida nesta casinha. Olhe no papel.')))
+        await d.getByLabel('Código').fill('8K x1'); await botao(d, 'Está como no papel').click(); await some(p.locator('dialog[open]')) || await p.keyboard.press('Escape')
+        await p.waitForTimeout(400); await foto(p, 'conferida', { fullPage: true })
+        await botao(p, 'Guardar 5 dias').click(); await ve(p.getByText('5 dias entraram na ficha.'))
+        const dias = await uma(`select dia::text, papel from fechamento where user_id='${p.conta.id}' and ficou='importado' order by dia`)
+        ok('o banco tem as datas certas e a correção dela', dias.map((x) => `${x.dia.slice(8)} ${x.papel.codigo}`).join(' | ') === '18 M | 19 VL 0 AD | 20 0 AD | 22 6PC x1 | 23 8K x1')
+        ok('a foto sai da tela', !(await p.content()).includes('data:image/jpeg'))
+        const pedaco = dados.data.slice(2000, 2080)
+        ok('nada da foto sobra no banco nem no registro do servidor', await noBanco(p.conta.email) && !await noBanco(pedaco) && !readFileSync(LOG, 'utf8').includes(pedaco))
+        await p.waitForTimeout(400); await foto(p, 'guardada', { fullPage: true })
+
+        await botao(p, 'Trazer outra linha').click(); await comecar(p, '2026-05-10', 'Não')
+        const secas = (mes) => ({ legivel: true, casinhas: [10, 11, 12].map((n) => cel(`${n}/${mes}`, '0 AD', 'verde')) })
+        await manda(camera, secas('04')); await casa(p, 10).waitFor()
+        ok('mês diferente do papel pede conferência na linha toda', await ve(p.getByText('Faltam 3 casinhas para conferir.')))
+        await botao(p, 'Conferir').click(); await p.waitForTimeout(400); await foto(p, 'outro-mes'); await p.keyboard.press('Escape'); await some(p.locator('dialog[open]'))
+        await botao(p, 'Voltar').click(); await manda(camera, secas('05')); await casa(p, 10).waitFor()
+        for (const n of [10, 11, 12]) { await casa(p, n).click(); await ve(d.getByRole('heading', { name: `Papel de ${n} de maio` })); await botao(d, 'Pronto, próxima').click(); await p.waitForTimeout(350); if (await p.locator('dialog[open]').count()) { await p.keyboard.press('Escape'); await some(p.locator('dialog[open]')) } }
+        ok('com as datas certas nada trava', await botao(p, 'Guardar 3 dias').isEnabled())
+        await casa(p, 10).click(); await botao(d, 'Falta um dia antes deste').click()
+        ok('mover as casinhas pede conferência de novo, mesmo das já conferidas', await ve(p.getByText('Faltam 3 casinhas para conferir.')))
+      }),
+    ]
+  },
+
+  lembrete: ({ ok, foto, aria, pagina, parte }) => {
+    const cron = (segredo = SEGREDO) => fetch(U + '/api/lembrete', { headers: segredo ? { authorization: 'Bearer ' + segredo } : {} })
+    /** O navegador de teste não tem um serviço de avisos. Só a inscrição e a pergunta do sistema são de mentira. */
+    const aparelho = (p, nome, permissao = 'granted') => p.addInitScript(({ nome, permissao }) => {
+      const guardada = () => localStorage.getItem('inscrito') && { endpoint: `https://${nome}.push.apple.com/abc`, unsubscribe: async () => { localStorage.removeItem('inscrito'); return true } }
+      const pushManager = { getSubscription: async () => guardada() || null, subscribe: async (o) => { localStorage.setItem('inscrito', JSON.stringify(o)); return guardada() } }
+      window.PushManager ??= class {}
+      window.Notification = { permission: permissao === 'denied' ? 'denied' : 'default', requestPermission: async () => (window.Notification.permission = permissao) }
+      const registro = { pushManager }
+      Object.defineProperty(navigator, 'serviceWorker', { value: { register: async () => registro, ready: Promise.resolve(registro), getRegistration: async () => registro } })
+    }, { nome, permissao })
+    const g = (p) => grupo(p, 'Lembrete à noite')
+    const abrir = async (nome, o) => { const p = await pagina(); await aparelho(p, nome, o); await p.goto(U + '/ajustes'); return p }
+    const hora = async (p) => (await uma(`select hora from lembrete where user_id='${p.conta.id}'`))[0]?.hora
+    return [
+      parte('ligar e receber', async () => {
+        const [p, fechada, tarde] = await Promise.all(['ana', 'fechada', 'tarde'].map((n) => abrir(n)))
+        ok('começa desligado', await ve(g(p)) && await g(p).getByLabel('Desligado').isChecked())
+        await g(p).scrollIntoViewIfNeeded(); await foto(p, 'desligado')
+        for (const [q, h] of [[p, '21h'], [fechada, '20h'], [tarde, '22h']]) { await g(q).getByText(h, { exact: true }).click(); await q.waitForFunction(() => localStorage.getItem('inscrito')); await q.waitForTimeout(300) }
+        ok('a hora fica no banco', await hora(p) === 21 && await hora(tarde) === 22)
+        await p.reload(); ok('e continua escolhida na volta', await ve(p.getByRole('radio', { name: '21h', checked: true })))
+        await g(p).scrollIntoViewIfNeeded(); await foto(p, 'ligado'); await aria(p, 'ligado')
+        const { applicationServerKey, userVisibleOnly } = JSON.parse(await p.evaluate(() => localStorage.getItem('inscrito')))
+        await fechada.goto(U + '/fechar/' + HOJE); await botao(fechada, 'Não faltou nada').click(); await fechada.getByLabel('Código').fill('8C x1'); await fechada.getByText('bebê branco', { exact: true }).click(); await fechada.getByText('Nenhuma', { exact: true }).click()
+        await botao(fechada, 'Ver a sugestão').click(); await fechada.getByRole('button', { name: /Confirmar e fechar|Usar a sugestão/ }).click(); await ve(fechada.getByRole('link', { name: 'Ver o motivo' }))
+
+        ok('sem o segredo ninguém dispara os avisos', (await cron('')).status === 401 && (await cron('x'.repeat(40))).status === 401 && !modelo.avisos.length)
+        modelo.aviso = 500; const caiu = await (await cron()).json()
+        ok('se a entrega falha, fica para a hora seguinte', caiu.falhou === 1)
+        modelo.aviso = 201; modelo.avisos.length = 0; const foi = await (await cron()).json(), para = modelo.avisos.map((a) => JSON.parse(Buffer.from(a.cabecalhos.authorization.match(/t=[^.]+\.([^.]+)/)[1], 'base64url')).aud)
+        ok('às 21 h avisa quem pediu 21 h e tem o dia aberto, e só', foi.foi === 1 && para.join() === 'https://ana.push.apple.com')
+        const [a] = modelo.avisos, [, t, k] = a.cabecalhos.authorization.match(/^vapid t=(\S+), k=(\S+)$/), ponto = Buffer.from(k, 'base64url'), [cab, dados, assinatura] = t.split('.')
+        const chave = createPublicKey({ format: 'jwk', key: { kty: 'EC', crv: 'P-256', x: ponto.subarray(1, 33).toString('base64url'), y: ponto.subarray(33).toString('base64url') } })
+        ok('o aviso vai vazio: nada do diário passa pela Apple', a.corpo === '' && !JSON.stringify(a.cabecalhos).includes(p.conta.email))
+        ok('assinado com a mesma chave que o aparelho aceitou', k === applicationServerKey && userVisibleOnly && verify('sha256', Buffer.from(`${cab}.${dados}`), { key: chave, dsaEncoding: 'ieee-p1363' }, Buffer.from(assinatura, 'base64url')))
+        modelo.avisos.length = 0; await cron(); ok('chamar de novo não repete', !modelo.avisos.length)
+        await g(p).getByText('Desligado', { exact: true }).click(); await p.waitForFunction(() => !localStorage.getItem('inscrito')); ok('desligar apaga o endereço do aparelho', await hora(p) === undefined)
+        await fechada.goto(U + '/ajustes'); await botao(fechada, 'Sair').click(); await fechada.waitForURL('**/entrar'); ok('sair da conta também', await hora(fechada) === undefined)
+      }),
+      parte('sem permissão', async () => {
+        const p = await abrir('nega', 'denied'); ok('bloqueado diz onde liberar', await ve(p.getByText(/Libere nos Ajustes do iPhone/))); await p.getByText(/Libere nos/).scrollIntoViewIfNeeded(); await foto(p, 'bloqueado')
+        const q = await pagina(); await q.addInitScript(() => { delete window.PushManager }); await q.goto(U + '/ajustes'); ok('sem suporte ensina a pôr na tela de início', await ve(q.getByText(/Adicionar à Tela de Início/))); await q.getByText(/Adicionar à Tela/).scrollIntoViewIfNeeded(); await foto(q, 'sem-suporte')
+      }),
+      // Aqui o service worker é o de verdade. Só o Chromium deixa entregar um aviso sem um serviço de fora.
+      parte('na tela bloqueada', async () => {
+        const p = await pagina({ motor: chrome, permissions: ['notifications'] }); await p.goto(U + '/ajustes')
+        const cdp = await p.context().newCDPSession(p), registro = new Promise((r) => cdp.on('ServiceWorker.workerRegistrationUpdated', ({ registrations: [x] }) => x && r(x.registrationId)))
+        await cdp.send('ServiceWorker.enable'); await p.evaluate(async () => { await navigator.serviceWorker.register('/sw.js'); await navigator.serviceWorker.ready })
+        await cdp.send('ServiceWorker.deliverPushMessage', { origin: U, registrationId: await registro, data: '' }); await p.waitForTimeout(500)
+        const avisos = await p.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => `${n.title}: ${n.body}`))
+        ok(`mostra só o nome e a pergunta (${avisos.join()})`, avisos.join() === 'Goiaba: Como ficou o dia?')
+      }),
+    ]
+  },
+
   entrar: ({ ok, foto, aria, parte }) => [
     // Uma parte só: todas mexem no limite de tentativas e no mesmo arquivo de código.
     parte('código e Face ID', () => naFila(async () => {
@@ -459,7 +661,7 @@ const JORNADAS = {
       await limpar(); ok('depois de 3 erros nem o código certo entra', (await post('/api/auth/sign-in/email-otp', { email: dela.email, otp: agora })).status >= 400)
       await limpar(); const muitos = []; for (let i = 0; i < 12; i++) muitos.push((await post('/api/auth/sign-in/email-otp', { email: dela.email, otp: ruim })).status)
       ok('muitas tentativas são barradas', muitos.includes(429)); await limpar()
-      for (const r of ['/', '/ficha', '/conversa', '/ajustes', '/duvidas', '/pdf', '/dia/' + HOJE, '/fechar/' + HOJE]) { const x = await fetch(U + r, { redirect: 'manual' }); ok(`${r} sem sessão vai para /entrar`, x.status === 307 && x.headers.get('location') === '/entrar') }
+      for (const r of ['/', '/ficha', '/conversa', '/ajustes', '/duvidas', '/pdf', '/importar', '/dia/' + HOJE, '/fechar/' + HOJE]) { const x = await fetch(U + r, { redirect: 'manual' }); ok(`${r} sem sessão vai para /entrar`, x.status === 307 && x.headers.get('location') === '/entrar') }
       ok('cookie inventado responde 401', (await post('/api/rpc/diario/ler', {}, 'better-auth.session_token=abc.def')).status === 401)
     })),
   ],
@@ -512,8 +714,11 @@ const JORNADAS = {
   // Não é uma função do app: varre todas as telas atrás de estouro lateral, alvo pequeno e erro no console.
   telas: ({ ok, foto, pagina, parte }) => [['cel', 390, 844, 'light'], ['cel', 390, 844, 'dark'], ['peq', 320, 568, 'light'], ['tab', 820, 1180, 'light'], ['web', 1440, 900, 'light']].map(([v, w, h, colorScheme]) => parte(v, async () => {
     const p = await pagina({ w, h, colorScheme, deviceScaleFactor: v === 'web' ? 1 : 2, hasTouch: v !== 'web' })
-    for (const [n, r] of Object.entries({ hoje: '/', conversa: '/conversa', ficha: '/ficha', dia: '/dia/2026-07-08', fechar: '/fechar/' + HOJE, pdf: '/pdf', ajustes: '/ajustes', duvidas: '/duvidas' })) {
-      await p.goto(U + r); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(350)
+    for (const [n, r] of Object.entries({ hoje: '/', conversa: '/conversa', ficha: '/ficha', dia: '/dia/2026-07-08', fechar: '/fechar/' + HOJE, pdf: '/pdf', ajustes: '/ajustes', duvidas: '/duvidas', importar: '/importar', grade: '/importar', casinha: '' })) {
+      if (r) await p.goto(U + r)
+      if (n === 'grade') { await p.getByLabel('Data da primeira casinha').fill('2026-05-10'); await p.getByText('Não', { exact: true }).click(); await botao(p, 'Digitar sem foto').click() }
+      if (n === 'casinha') await p.getByRole('button', { name: /, 10 de maio/ }).click()
+      await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(350)
       const ruim = await p.evaluate(() => ({
         estouro: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         // offsetHeight ignora a escala: um botão que encolhe enquanto está escondido não é um alvo pequeno
@@ -531,7 +736,7 @@ export async function provar(pedidas) {
   if (erradas.length) throw new Error(`Não conheço: ${erradas.join(', ')}. Existem: ${Object.keys(JORNADAS).join(', ')}`)
   const pasta = join(PROVAS, new Date().toLocaleString('sv').replace(/[: ]/g, '-'))
   db = abrirBanco(BANCO); fila = Promise.resolve(); contas = Date.now() % 1e6
-  ;[safari, chrome] = await Promise.all([webkit.launch(), chromium.launch()])
+  ;[safari, chrome, modelo] = await Promise.all([webkit.launch(), chromium.launch({ channel: 'chromium' }), ligarModelo()])
   let falhas = 0
   try {
     await Promise.all(nomes.map(async (n) => {
@@ -541,7 +746,7 @@ export async function provar(pedidas) {
       falhas += r.falhas
       console.log(`\n${n}: ${r.linhas.length - r.falhas} de ${r.linhas.length}${r.falhas ? '\n' + r.linhas.filter((l) => l.startsWith('FALHOU')).join('\n') : ''}`)
     }))
-  } finally { await Promise.all([safari.close(), chrome.close(), db.$client.end()]) }
+  } finally { await Promise.all([safari.close(), chrome.close(), modelo.desligar(), db.$client.end()]) }
   console.log(`\n${falhas ? falhas + ' falhas' : 'Tudo ok'}. Provas em ${pasta}`)
   return falhas ? 1 : 0
 }

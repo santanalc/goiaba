@@ -32,7 +32,8 @@ A IA só transforma a frase em campos, ou escolhe qual pergunta ela fez. Código
 ## Capabilities and Constraints
 
 - Entrega 1: registrar por botões, registrar por frase com cartão de confirmação, fechar o dia, ficha, corrigir e PDF de um período. Campos: sensação, muco, sangramento, dor e relação.
-- Entrega 2: consultas ao diário, dúvidas com fonte e foto da observação. A leitura da foto ainda não foi testada com o modelo de verdade. Entrega 3: importar a ficha de papel por foto, lembrete discreto.
+- Entrega 2: consultas ao diário, dúvidas com fonte e foto da observação. A leitura da foto ainda não foi testada com o modelo de verdade.
+- Entrega 3: linhas antigas da ficha de papel, por foto ou digitando, e lembrete discreto à noite. A leitura da ficha ainda não foi testada com o modelo de verdade, nem o lembrete em um iPhone.
 - Fora da v1: previsão de fertilidade, vídeo, Apple Watch, uso sem internet.
 - "Não sei", "não olhei" e dia sem registro nunca viram "seco".
 - O app nunca diz "seguro", "infértil" ou "hoje pode".
@@ -44,6 +45,10 @@ A IA só transforma a frase em campos, ou escolhe qual pergunta ela fez. Código
 - A frase não fica guardada: o agente lê, devolve os campos e a conversa é apagada.
 - Foto da observação: o modelo diz só o que se vê (muco, cor e algo que parece sangue). Sensação, escorregar e elástico continuam perguntas. Não ver muco vira "não sei", nunca "não". Nada entra sem ela confirmar.
 - A foto não passa pelo agente e nunca é gravada pelo app. Ela some da tela quando a observação é confirmada ou descartada. Na Anthropic, a regra geral é apagar em até 30 dias, com exceção para lei e filtro de segurança. O app diz isso antes da primeira foto.
+- Ficha de papel: uma linha por vez. O modelo só copia o que está escrito; quem confere cada casinha é ela. Data que não bate, dúvida na leitura, código fora da legenda e código que não combina com o adesivo travam o "Guardar" até ela olhar.
+- Dia importado guarda o código, o adesivo e a marca do papel, sem inventar observações, e aparece como estava lá. O código e a marca (P, 1, 2, 3) entram nas contas dos dias seguintes: o papel pode esticar a contagem, nunca encurtar. O que não dá para entender, ou em que o adesivo diz mais que o código, vale como dúvida, nunca como seco. Casinha em branco é dia sem registro.
+- Dia que já é do app não é trocado por uma importação. Se ela anotar por cima de um dia importado, ele fica aberto e contam os dois; anulada a observação, volta a valer o papel. Corrigir ou desfazer guarda o que estava antes.
+- Lembrete: um aviso por noite, entre 20h e 23h, só se o dia não foi fechado. O texto é sempre "Goiaba: Como ficou o dia?", está no aparelho, e o aviso viaja vazio. Na Vercel gratuita ele pode chegar até uma hora depois.
 - Entrada por Face ID ou código de e-mail; cadastro fechado.
 - Adesivo amarelo nunca é sugerido; ela pode marcar à mão.
 - No PDF, relações e notas pessoais só entram se ela marcar.

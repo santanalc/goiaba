@@ -1,5 +1,5 @@
 import { faltou, fecharDia, sinal, type Observacao } from './dia.ts'
-import { fichar, ler, TABELA, type Marca } from './regras.ts'
+import { fichar, ler, TABELA, tolerar, type Marca } from './regras.ts'
 
 // O diário inteiro em funções puras: a tela e o servidor fazem a mesma conta.
 export type TipoAdesivo = 'vermelho' | 'bebê branco' | 'verde com bebê' | 'verde' | 'amarelo'
@@ -20,7 +20,8 @@ export type Registro = {
   ordem: number
 }
 export type Papel = { codigo: string; adesivo: TipoAdesivo | null; marca: Marca | null }
-export type Fechamento = { id: string; dia: string; papel: Papel; ficou: 'app' | 'papel'; diferente: string[]; ordem: number }
+/** `ficou` 'importado' = veio de uma linha antiga da ficha de papel, sem observação nem comparação no app. */
+export type Fechamento = { id: string; dia: string; papel: Papel; ficou: 'app' | 'papel' | 'importado'; diferente: string[]; ordem: number }
 /** Ela começou uma linha da ficha neste dia. `desfeita` cancela a marca anterior do mesmo dia. */
 export type Linha = { id: string; dia: string; desfeita: boolean; ordem: number }
 export type Diario = { registros: Registro[]; fechamentos: Fechamento[]; linhas: Linha[] }
@@ -29,6 +30,7 @@ export const VAZIO: Diario = { registros: [], fechamentos: [], linhas: [] }
 // ---------- datas ----------
 /** O dia de hoje em Brasília. ponytail: fuso fixo, porque só ela usa e mora no Brasil. */
 export const diaDeHoje = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date())
+export const horaDeAgora = () => Number(new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', hourCycle: 'h23' }).format(new Date()))
 const utc = (d: string) => new Date(`${d}T00:00:00Z`)
 export const somar = (d: string, n: number) => new Date(utc(d).getTime() + n * 864e5).toISOString().slice(0, 10)
 const fmt = (o: Intl.DateTimeFormatOptions) => (d: string) => new Intl.DateTimeFormat('pt-BR', { ...o, timeZone: 'UTC' }).format(utc(d))
@@ -81,6 +83,8 @@ export type DiaFicha = {
   fechado: boolean
   /** tem observação e ainda não foi fechado */
   aberto: boolean
+  /** o que vale veio da ficha de papel importada */
+  importado: boolean
   /** dia que abriu a contagem */
   origem: string | null
   /** o que as regras sugerem, mesmo quando ela ficou com o papel */
@@ -88,10 +92,34 @@ export type DiaFicha = {
 }
 
 const fechos = (diario: Diario, dia: string) => diario.fechamentos.filter((f) => f.dia === dia).sort((a, b) => b.ordem - a.ordem)
-/** O fechamento que vale. Uma observação que chega depois reabre o dia. */
+const emBranco = (p: Papel) => !p.codigo && !p.adesivo && !p.marca
+/** O que veio do papel neste dia. Ela pode ter corrigido: vale o último, e um último em branco tira o dia. */
+export function importadoDe(diario: Diario, dia: string): Papel | undefined {
+  const f = fechos(diario, dia).find((x) => x.ficou === 'importado')
+  return f && !emBranco(f.papel) ? f.papel : undefined
+}
+/** O adesivo diz mais que o código: sangue que o código não tem, ou bebê branco e amarelo num dia seco ou sem sinal. */
+export function contradiz(p: Papel): boolean {
+  const { tipo, vermelho, semRegistro } = ler(tolerar(p.codigo))
+  return (p.adesivo === 'vermelho' && !vermelho) || ((p.adesivo === 'bebê branco' || p.adesivo === 'amarelo') && (tipo === 'seco' || semRegistro))
+}
+/** O papel importado como texto para as contas. O que se contradiz fica como dúvida, nunca como seco. */
+export const codigoImportado = (p: Papel) => `${tolerar(p.codigo)}${contradiz(p) ? ' ?' : ''}`.trim()
+/** A marca que o papel põe na contagem. Verde com bebê sem número conta do começo. */
+const marcaImportada = (p?: Papel): Marca | null => p?.marca ?? (p?.adesivo === 'verde com bebê' ? '1' : null)
+/** Tudo o que se sabe do dia, em código: o que ela anotou e o que veio do papel. */
+function codigoDoDia(diario: Diario, dia: string): string {
+  const p = importadoDe(diario, dia)
+  return [p && codigoImportado(p), fecharDia(valendo(diario, dia).map((r) => r.campos))].filter(Boolean).join(' ')
+}
+
+/** O fechamento que vale. Uma observação que chega depois reabre o dia. O papel importado só vale sozinho, sem observação. */
 export function fechoDe(diario: Diario, dia: string): Fechamento | undefined {
-  const f = fechos(diario, dia)[0]
-  return f && !diario.registros.some((r) => r.dia === dia && r.ordem > f.ordem) ? f : undefined
+  const todos = fechos(diario, dia)
+  const f = todos[0]
+  if (f && f.ficou !== 'importado' && !diario.registros.some((r) => r.dia === dia && r.ordem > f.ordem)) return f
+  const papel = todos.find((x) => x.ficou === 'importado')
+  return papel && !emBranco(papel.papel) && !valendo(diario, dia).length ? papel : undefined
 }
 /** Fechamentos que já não valem, do mais novo ao mais antigo. */
 export const fechosAntigos = (diario: Diario, dia: string) => fechos(diario, dia).filter((f) => f !== fechoDe(diario, dia))
@@ -100,12 +128,12 @@ const QUADRINHOS = 35 // uma linha da ficha de papel
 /** A ficha inteira. Dia aberto não mostra código, adesivo nem sinal: só depois de fechar. A sugestão fica em `sugestao`. */
 export function ficha(diario: Diario, hoje: string): DiaFicha[] {
   const inicios = comecos(diario).filter((d) => d <= hoje)
-  const primeiro = [...inicios, ...diario.registros.map((r) => r.dia), hoje].sort()[0]!
+  const primeiro = [...inicios, ...diario.registros.map((r) => r.dia), ...diario.fechamentos.map((f) => f.dia).filter((d) => importadoDe(diario, d)), hoje].sort()[0]!
   const dias = intervalo(primeiro, hoje)
   let linha = -1
   let n = QUADRINHOS
-  const codigos = dias.map((d) => fecharDia(valendo(diario, d).map((r) => r.campos)))
-  return fichar(codigos, inicios.map((d) => dias.indexOf(d))).map((f, i) => {
+  const codigos = dias.map((d) => codigoDoDia(diario, d))
+  return fichar(codigos, inicios.map((d) => dias.indexOf(d)), dias.map((d) => marcaImportada(importadoDe(diario, d)))).map((f, i) => {
     const dia = dias[i]!
     if (n === QUADRINHOS || inicios.includes(dia)) { linha++; n = 0 }
     n++
@@ -114,9 +142,9 @@ export function ficha(diario: Diario, hoje: string): DiaFicha[] {
     const sugestao: Papel = { codigo: f.codigo, adesivo: f.adesivo, marca: f.marca }
     const { tipo, semRegistro, vermelho } = ler(codigos[i]!)
     return {
-      dia, linha, n, falta: f.falta, incomum: f.incomum, fechado: !!fecho, aberto, sugestao,
+      dia, linha, n, falta: f.falta, incomum: f.incomum, fechado: !!fecho, aberto, importado: fecho?.ficou === 'importado', sugestao,
       origem: f.origem === null ? null : dias[f.origem]!,
-      ...(!fecho ? { codigo: '', adesivo: null, marca: null } : fecho.ficou === 'papel' ? fecho.papel : sugestao),
+      ...(!fecho ? { codigo: '', adesivo: null, marca: null } : fecho.ficou === 'app' ? sugestao : fecho.papel),
       sinal: aberto ? 'aberto' : !fecho || semRegistro ? null : vermelho ? 'sangue' : tipo === 'seco' ? 'seco' : tipo === 'não-ápice' ? 'não-ápice' : 'ápice',
     }
   })
@@ -163,6 +191,10 @@ export function traduzir(codigo: string): string {
   }).join(', '))
 }
 
+/** O código sem a relação, para o PDF. Uma parte que a tabela não conhece pode esconder uma: vira '?'. */
+export const semRelacao = (codigo: string) =>
+  codigo.split(/\s+/).filter((p) => p.toUpperCase() !== 'I').map((p) => (p.toUpperCase() in TABELA.vezes ? p : tolerar(p) === '?' ? '?' : p)).join(' ')
+
 const quando = (r: Registro) => (r.hora ? `Às ${r.hora}` : 'Numa observação sem hora')
 
 /** O motivo da sugestão, em frases curtas e sem dizer o que ela pode fazer. */
@@ -175,6 +207,7 @@ export function porque(diario: Diario, d: DiaFicha): string[] {
   const semOlhar = obs.filter((r) => naoOlhou(r.campos)).length
   const vence = obs.find((r) => { const s = sinal(r.campos); return s && codigo.split(' ').includes(s) })
   return [
+    !vence && importadoDe(diario, d.dia) && 'O sinal do dia veio da ficha de papel que você importou.',
     vermelho && 'Houve sangramento, então o adesivo é vermelho.',
     d.incomum && 'Nenhuma linha da ficha começou com este sangramento, então ele conta como incomum e pede mais 3 dias.',
     !vermelho && vence && `O sinal mais fértil do dia foi ${vence.hora ? `às ${vence.hora}` : 'numa observação sem hora'}: ${descrever(vence.campos).toLowerCase()}.`,
@@ -191,15 +224,32 @@ export function porque(diario: Diario, d: DiaFicha): string[] {
 
 /** Por que a contagem abriu, com a data. */
 function causa(diario: Diario, dia: string | null): string {
-  if (!dia) return ''
-  const obs = valendo(diario, dia)
-  if (!obs.length) return `Ela conta desde ${diaMes(dia)}, que ficou sem registro.`
+  if (!dia) return 'Ela segue o número que estava na ficha de papel.'
+  const codigo = codigoDoDia(diario, dia)
+  if (!codigo && !valendo(diario, dia).length) return `Ela conta desde ${diaMes(dia)}, que ficou sem registro.`
   if (!fechoDe(diario, dia)) return `Ela conta desde ${diaMes(dia)}, que ainda está aberto.`
-  const { tipo, vermelho } = ler(fecharDia(obs.map((r) => r.campos)))
+  const { tipo, vermelho } = ler(codigo)
   return tipo === 'ápice' ? `Ela conta desde ${diaMes(dia)}, último dia de muco tipo ápice.`
+    : importadoDe(diario, dia)?.marca === 'P' ? `Ela conta desde ${diaMes(dia)}, marcado com P na ficha de papel.`
     : vermelho ? `Ela conta desde ${diaMes(dia)}, dia de sangramento incomum.`
     : tipo === 'dúvida' ? `Ela conta desde ${diaMes(dia)}, em que faltou informação.`
     : `Ela conta desde ${diaMes(dia)}, último de três dias ou mais de muco.`
+}
+
+/** O que parece engano ao copiar uma casinha do papel. Não diz o que as regras dariam, só pede para olhar de novo. */
+export function estranhar(p: Papel): string | null {
+  if (emBranco(p)) return null
+  const texto = tolerar(p.codigo)
+  if (texto.includes('?')) return 'Este código não está na legenda.'
+  if (!p.codigo) return 'Tem adesivo, mas está sem código.'
+  if (!p.adesivo) return 'Tem código, mas está sem adesivo.'
+  const { tipo, vermelho, semRegistro } = ler(texto)
+  if (semRegistro) return 'Falta o sinal do dia no código.'
+  if (p.marca === 'P' && tipo !== 'ápice' && tipo !== 'dúvida') return 'A marca P não combina com este código.'
+  if (p.adesivo === 'verde com bebê' && !p.marca) return 'Falta o número da contagem no adesivo.'
+  if (p.adesivo === 'amarelo') return contradiz(p) ? 'O código e o adesivo não combinam.' : null // no resto, quem decide o amarelo é a instrutora
+  const combina = vermelho ? p.adesivo === 'vermelho' : tipo === 'seco' ? p.adesivo === 'verde' || p.adesivo === 'verde com bebê' : p.adesivo === 'bebê branco'
+  return combina ? null : 'O código e o adesivo não combinam.'
 }
 
 /** Onde o papel e as regras não batem. */

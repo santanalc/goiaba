@@ -1,5 +1,5 @@
 import type { Observacao } from './dia.ts'
-import { comecos, descrever, diaMes, ficha, longa, naoOlhou, somar, traduzir, valendo, type DiaFicha, type Diario } from './diario.ts'
+import { codigoImportado, comecos, contradiz, descrever, diaMes, ficha, importadoDe, longa, naoOlhou, somar, traduzir, valendo, type DiaFicha, type Diario } from './diario.ts'
 import { ler } from './regras.ts'
 
 // Perguntas sobre o diário. O agente só escolhe a pergunta; a resposta sai daqui, dos registros dela.
@@ -20,12 +20,17 @@ type Olhar = (d: DiaFicha, diario: Diario, hoje: string) => boolean | null
 /** Uma ida ou o código fechado que diz sim basta. Para dizer não, todas as idas precisam ter respondido. */
 const nasObservacoes = (ver: (c: Observacao) => boolean | null, noCodigo: RegExp): Olhar => (d, diario) => {
   const vistas = valendo(diario, d.dia).map((r) => (naoOlhou(r.campos) ? null : ver(r.campos)))
-  if (vistas.includes(true) || d.codigo.toUpperCase().split(/\s+/).some((p) => noCodigo.test(p))) return true
+  const papel = importadoDe(diario, d.dia) // continua contando quando ela anota por cima
+  if (vistas.includes(true) || `${d.codigo} ${papel?.codigo ?? ''}`.toUpperCase().split(/\s+/).some((p) => noCodigo.test(p))) return true
+  if (papel) { // só um código inteiro, com o sinal do dia, serve para dizer não
+    const { tipo } = ler(codigoImportado(papel))
+    vistas.push(tipo && tipo !== 'dúvida' && !contradiz(papel) ? false : null)
+  }
   return !vistas.length || vistas.includes(null) ? null : false
 }
 
-function lerFechado({ codigo }: DiaFicha) {
-  try { return ler(codigo) } catch { return null } // o código do papel pode estar fora da tabela
+function lerFechado(d: DiaFicha) {
+  try { return ler(d.importado ? codigoImportado(d) : d.codigo) } catch { return null } // o código do papel pode estar fora da tabela
 }
 /** Só dia fechado responde: antes disso o app não mostra a sugestão. */
 const secou: Olhar = (d) => {
@@ -103,11 +108,14 @@ export function consultar(c: Consulta, diario: Diario, hoje: string): Resposta {
     const titulo = `${comAno(longa(dia).replace(/^./, (l) => l.toUpperCase()), dia, hoje)}.`
     if (!d) return { titulo, linhas: ['É de antes do começo do diário.'], dias: [] }
     const obs = valendo(diario, dia)
+    const papel = importadoDe(diario, dia)
+    const noPapel = papel && (papel.codigo ? `Na ficha de papel estava ${papel.codigo}: ${traduzir(papel.codigo).toLowerCase()}.` : 'Na ficha de papel não havia código.')
     return {
       titulo, dias: [dia],
       linhas: [
         ...obs.map((r) => `${r.hora ?? 'Sem hora'}: ${descrever(r.campos).toLowerCase()}.`),
-        ...(d.fechado ? [d.codigo ? `Você fechou com ${d.codigo}: ${traduzir(d.codigo).toLowerCase()}.` : 'Você fechou sem código.']
+        ...(noPapel ? [noPapel] : []),
+        ...(d.importado ? [] : d.fechado ? [d.codigo ? `Você fechou com ${d.codigo}: ${traduzir(d.codigo).toLowerCase()}.` : 'Você fechou sem código.']
           : obs.length ? ['O dia ainda está aberto.']
           : dia === hoje ? ['Ainda não há nada anotado hoje.']
           : ['Ficou sem registro. Isso não quer dizer que foi seco.']),

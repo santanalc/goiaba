@@ -7,7 +7,7 @@ import { Marca } from './marca'
 const ABAS = [
   { href: '/', rotulo: 'Hoje', Icone: CalendarDays, tambem: ['/fechar'] },
   { href: '/conversa', rotulo: 'Conversa', Icone: MessageCircle, tambem: [] },
-  { href: '/ficha', rotulo: 'Ficha', Icone: Grid3x3, tambem: ['/dia', '/pdf'] },
+  { href: '/ficha', rotulo: 'Ficha', Icone: Grid3x3, tambem: ['/dia', '/pdf', '/importar'] },
   { href: '/ajustes', rotulo: 'Ajustes', Icone: SlidersHorizontal, tambem: ['/duvidas'] },
 ]
 

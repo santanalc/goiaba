@@ -1,6 +1,6 @@
 import type { Observacao, Papel } from '@goiaba/regras'
 import { sql } from 'drizzle-orm'
-import { boolean, check, date, index, integer, jsonb, pgSequence, pgTable, text, timestamp, unique, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core'
+import { boolean, check, date, index, integer, jsonb, pgSequence, pgTable, smallint, text, timestamp, unique, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core'
 import { user } from './login.ts'
 
 // O diário só cresce. Corrigir, desfazer e fechar de novo criam linhas; um gatilho no banco
@@ -36,7 +36,7 @@ export const registro = pgTable('registro', {
 export const fechamento = pgTable('fechamento', {
   ...comuns,
   papel: jsonb().$type<Papel>().notNull(),
-  ficou: text({ enum: ['app', 'papel'] }).notNull(),
+  ficou: text({ enum: ['app', 'papel', 'importado'] }).notNull(),
   diferente: jsonb().$type<string[]>().notNull(),
   /** o que as regras disseram naquela hora */
   sugestao: jsonb().$type<Papel>().notNull(),
@@ -47,3 +47,14 @@ export const linha = pgTable('linha', {
   ...comuns,
   desfeita: boolean().notNull(),
 }, (t) => [index('linha_dela').on(t.userId, t.dia)])
+
+/** Um aparelho dela que pediu o lembrete. Não é diário: muda e some à vontade. */
+export const lembrete = pgTable('lembrete', {
+  /** endereço que o iPhone deu para receber avisos */
+  endereco: text().primaryKey(),
+  userId: text('user_id').notNull().references(() => user.id),
+  /** hora de Brasília, de 20 a 23 */
+  hora: smallint().notNull(),
+  /** último dia em que já cuidamos dele */
+  enviado: date({ mode: 'string' }),
+})

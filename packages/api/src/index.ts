@@ -1,9 +1,13 @@
 import { fechamento, linha, registro, type Banco } from '@goiaba/db'
-import { codificar, comparar, ficha, somar, TABELA, VAZIA, type Diario, type Fechamento, type Linha, type Registro } from '@goiaba/regras'
+import { codificar, comecos, comparar, diaMes, fechoDe, ficha, importadoDe, somar, TABELA, valendo, VAZIA, type Diario, type Fechamento, type Linha, type Registro } from '@goiaba/regras'
 import { ORPCError, os, type RouterClient } from '@orpc/server'
 import { eq, sql } from 'drizzle-orm'
+import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
-import { arrumar, campos, leitura, vista } from './campos.ts'
+import { arrumar, campos, CASINHAS, leitura, linhaLida, papel, vista } from './campos.ts'
+import { desligar, horaDoLembrete, ligar, rotaDoAviso } from './lembrete.ts'
+
+export { lembrar } from './lembrete.ts'
 
 export type Contexto = {
   db: Banco
@@ -14,6 +18,10 @@ export type Contexto = {
   lerFrase: (texto: string) => Promise<unknown>
   /** Um modelo olha a foto e devolve uma `vista`, ou null se não quis. Ela não é gravada em lugar nenhum daqui. */
   lerFoto: (jpeg: string) => Promise<unknown>
+  /** Um modelo copia uma linha da ficha de papel e devolve uma `linhaLida`, ou null. A foto também não é gravada. */
+  lerFicha: (jpeg: string) => Promise<unknown>
+  /** Chave pública com que o aparelho aceita os avisos deste servidor. */
+  chaveAviso: string
 }
 
 const dela = os.$context<Contexto>().use(({ context, next }) => {
@@ -50,11 +58,7 @@ const conferirDia = (d: string, hoje: string) => {
   if (d > hoje) recusar('BAD_REQUEST', 'Esse dia ainda não chegou.')
   if (d < somar(hoje, -ANO)) recusar('BAD_REQUEST', 'Esse dia tem mais de um ano.')
 }
-const papel = z.strictObject({
-  codigo: z.string().trim().max(40),
-  adesivo: z.enum(['vermelho', 'bebê branco', 'verde com bebê', 'verde', 'amarelo']).nullable(),
-  marca: z.enum(['P', '1', '2', '3']).nullable(),
-})
+const jpeg = z.base64().startsWith('/9j/').max(4_000_000) // a Vercel recusa pedidos acima de 4,5 MB
 
 const anotar = dela
   .input(z.strictObject({
@@ -114,12 +118,42 @@ const marcarLinha = dela
     return lerLinha(nova!)
   }))
 
+/** Uma linha antiga da ficha de papel, já conferida por ela. Entra inteira ou não entra. Casinha em branco tira o que foi importado antes. */
+const importar = dela
+  .input(z.strictObject({
+    id: z.uuid(),
+    /** O primeiro dia da menstruação, quando a linha começa nele. */
+    linha: z.strictObject({ dia, desfeita: z.boolean() }).nullable(),
+    dias: z.array(z.strictObject({ dia, papel })).min(1).max(CASINHAS),
+  }))
+  .handler(({ input, context: { db, userId, hoje } }) => escrever(db, userId, async (tx) => {
+    const antes = await lerDiario(tx, userId)
+    const [repetido] = await tx.select().from(fechamento).where(eq(fechamento.id, input.id))
+    if (repetido) return repetido.userId === userId ? antes : recusar('CONFLICT', 'Essa importação já existe.')
+    if (new Set(input.dias.map((d) => d.dia)).size !== input.dias.length) recusar('BAD_REQUEST', 'O mesmo dia aparece duas vezes.')
+    for (const d of [...input.dias, ...(input.linha ? [input.linha] : [])]) conferirDia(d.dia, hoje)
+    for (const { dia } of input.dias) {
+      // Corrigir um papel já importado vale sempre: se houver observação, o dia fica aberto e contam os dois.
+      if (dia === hoje || (!importadoDe(antes, dia) && (valendo(antes, dia).length || fechoDe(antes, dia)))) recusar('CONFLICT', `O dia ${diaMes(dia)} já é do app. Confira a linha de novo.`)
+    }
+    if (input.linha && comecos(antes).includes(input.linha.dia) === input.linha.desfeita) await tx.insert(linha).values({ id: randomUUID(), userId, ...input.linha })
+    const novos = input.dias.map((d, i) => ({ ...d, id: i ? randomUUID() : input.id, ficou: 'importado' as const, diferente: [], ordem: Number.MAX_SAFE_INTEGER }))
+    const agora = await lerDiario(tx, userId)
+    const dias = new Map(ficha({ ...agora, fechamentos: [...agora.fechamentos, ...novos] }, hoje).map((d) => [d.dia, d.sugestao]))
+    await tx.insert(fechamento).values(novos.map(({ ordem, ...n }) => {
+      const sugestao = dias.get(n.dia) ?? { codigo: '', adesivo: null, marca: null }
+      return { ...n, userId, sugestao, diferente: comparar(n.papel, sugestao), regras: TABELA.versao }
+    }))
+    return lerDiario(tx, userId)
+  }))
+
 export const rotas = {
   diario: {
     ler: dela.handler(async ({ context: { db, userId, hoje } }) => ({ hoje, diario: await lerDiario(db, userId) })),
     anotar,
     fechar,
     linha: marcarLinha,
+    importar,
   },
   frase: {
     // Nada é gravado: a proposta volta para a tela e só vira registro se ela confirmar. Consulta e dúvida são respondidas lá.
@@ -134,12 +168,25 @@ export const rotas = {
   },
   foto: {
     /** JPEG em base64, já reduzido no aparelho dela. null = não deu para ler. Nada é gravado, e não ver muco vira "não sei", nunca "não". */
-    ler: dela.input(z.strictObject({ jpeg: z.base64().startsWith('/9j/').max(3_000_000) })).handler(async ({ input, context }) => {
+    ler: dela.input(z.strictObject({ jpeg })).handler(async ({ input, context }) => {
       const { data } = vista.safeParse(await context.lerFoto(input.jpeg))
       if (!data?.nitida) return null
       const { muco, cor, sangue } = data
       return { campos: arrumar({ ...VAZIA, muco: muco ? 'sim' : 'não sei', cor }), perguntarFluxo: sangue }
     }),
+  },
+  ficha: {
+    /** Copia uma linha da ficha de papel. null = não deu para ler. Nada é gravado: ela confere cada casinha antes. */
+    ler: dela.input(z.strictObject({ jpeg })).handler(async ({ input, context }) => {
+      const { data } = linhaLida.safeParse(await context.lerFicha(input.jpeg))
+      return data?.legivel && data.casinhas.length ? data.casinhas : null
+    }),
+  },
+  lembrete: {
+    /** `endereco` é o deste aparelho. `hora` null = desligado nele. */
+    ler: dela.input(z.strictObject({ endereco: rotaDoAviso.nullable() })).handler(async ({ input, context: { db, userId, chaveAviso } }) => ({ chave: chaveAviso, hora: input.endereco && await horaDoLembrete(db, userId, input.endereco) })),
+    ligar: dela.input(z.strictObject({ endereco: rotaDoAviso, hora: z.union([z.literal(20), z.literal(21), z.literal(22), z.literal(23)]) })).handler(({ input, context: { db, userId } }) => ligar(db, userId, input.endereco, input.hora)),
+    desligar: dela.input(z.strictObject({ endereco: rotaDoAviso })).handler(({ input, context: { db, userId } }) => desligar(db, userId, input.endereco)),
   },
 }
 export type Cliente = RouterClient<typeof rotas>

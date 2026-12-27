@@ -2,7 +2,7 @@
 // Sobe, confere, prova e derruba uma cópia descartável do Goiaba. Nunca toca no app da porta 3001 nem no banco dele.
 //   node goiaba.mjs subir | doutor | provar [jornada…] | descer [--tudo]
 import { execFileSync, spawn } from 'node:child_process'
-import { createHash } from 'node:crypto'
+import { createHash, generateKeyPairSync } from 'node:crypto'
 import { closeSync, existsSync, globSync, mkdirSync, openSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -11,13 +11,16 @@ export const RAIZ = join(import.meta.dirname, '../../../..')
 export const BASE = join(homedir(), '.cache/goiaba-prova') // fora do repositório: o Next e o Tailwind se confundem com uma cópia aninhada
 export const COPIA = join(BASE, 'app')
 export const PROVAS = join(RAIZ, '.local/provas')
-export const PORTA = { app: 3002, agente: 4284, banco: 5434, modelo: 4285 } // `modelo` só abre durante a jornada da foto
+export const PORTA = { app: 3002, agente: 4284, banco: 5434, modelo: 4285 } // `modelo` faz o papel da Anthropic e da Apple, e só abre durante `provar`
 export const U = `http://localhost:${PORTA.app}`
 export const HOJE = '2026-07-14' // o último dia do diário fictício
 export const BANCO = `postgres://goiaba@127.0.0.1:${PORTA.banco}/postgres`
 export const SEGREDO = 'so-para-provas-nesta-maquina-0000000000' // instância só de loopback, com dados inventados
+export const HORA = 21 // 14/07 às nove da noite, para o lembrete
 export const CODIGO = join(BASE, 'emails/codigo.txt')
 export const LOG = join(BASE, 'app.log')
+/** Uma por instância: o app assina os avisos com ela e a jornada confere a assinatura. */
+const AVISO_CHAVE = generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64url')
 const ESTADO = join(BASE, 'estado.json'), PG = join(BASE, 'pg')
 
 const ambiente = {
@@ -25,6 +28,7 @@ const ambiente = {
   DATABASE_URL: BANCO, BETTER_AUTH_URL: U, BETTER_AUTH_SECRET: SEGREDO, AGENTE_SEGREDO: SEGREDO,
   AGENTE_URL: `http://127.0.0.1:${PORTA.agente}`, EVE_NEXT_PRODUCTION_PORT: String(PORTA.agente),
   HOJE_FIXO: HOJE, PASTA_EMAILS: join(BASE, 'emails'), MODELO: 'falso', ANTHROPIC_API_KEY: '', FOTO_URL: `http://127.0.0.1:${PORTA.modelo}`,
+  AVISO_CHAVE, CRON_SECRET: SEGREDO, HORA_FIXA: String(HORA), AVISO_URL: `http://127.0.0.1:${PORTA.modelo}/aviso`,
   NEXT_TELEMETRY_DISABLED: '1', EVE_TELEMETRY_DISABLED: '1',
 }
 const roda = (cmd, args, o) => execFileSync(cmd, args, { encoding: 'utf8', env: ambiente, stdio: ['ignore', 'pipe', 'pipe'], ...o })

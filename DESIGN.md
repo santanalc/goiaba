@@ -260,7 +260,13 @@ Montada com os componentes de chat do shadcn (AI Elements), copiados em `apps/we
 - **Resposta:** consulta e dúvida são fala, não cartão, porque não pedem nada. O título em negrito já responde; embaixo vem o que ficou fora da conta. Os dias citados são botões de contorno, no máximo 6. A fonte é uma linha do Trace que abre fora do app.
 - **Volta à aba:** o que já estava na conversa aparece parado. Só o que é novo entra animado.
 - **Rolagem:** a resposta começa na frase dela, no alto. Ela passa pelo que foi entendido antes de chegar em "Está certo".
-- **Campo:** pílula que cresce com o texto. O "+" abre o registro pelos botões. Sem microfone nem câmera enquanto não funcionarem.
+- **Campo:** pílula que cresce com o texto. O "+" abre o registro pelos botões. Sem microfone enquanto não funcionar.
+
+### Trazer do papel
+Duas perguntas (data e se é o começo da menstruação) e só então a foto. A linha lida aparece como na ficha, com a foto em cima para comparar. Casinha que pede outra olhada ganha contorno tracejado rosa e a palavra "confira"; enquanto houver uma, o botão principal é "Conferir", e não "Guardar". A folha da casinha diz o motivo logo acima do botão e já passa para a próxima. Dia que é do app fica apagado, com "já no app". No fim, a tela diz quantos dias entraram, pergunta se o número do dia de hoje bate com o papel e oferece desfazer.
+
+### Lembrete
+Um cartão em Ajustes com "Desligado" e quatro horas. Mostra antes o texto exato que vai aparecer na tela bloqueada. Sem suporte ou bloqueado, o cartão diz o que fazer no iPhone, no lugar das opções.
 
 ### Ilustrações
 Caderno, folha e pétalas em rosa e ameixa, fundo transparente, sempre com texto alternativo vazio, porque o título já diz tudo. São quatro, uma por momento: primeiro dia (só com o diário sem nenhum registro), dia fechado, ficha vazia e sem internet. Não entram em telas de uso repetido. No celular com até 592 px de altura, a do lugar vazio some para o texto caber. Arquivos em `apps/web/public/ilustracoes/`.

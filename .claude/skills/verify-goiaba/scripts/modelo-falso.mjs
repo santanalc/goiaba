@@ -1,19 +1,25 @@
-// Um servidor de mentira no lugar da Anthropic: guarda o pedido que o app faria e devolve a resposta combinada.
+// Um servidor de mentira no lugar da Anthropic e da Apple: guarda o pedido que o app faria e devolve a resposta combinada.
 import { createServer } from 'node:http'
 import { PORTA } from './goiaba.mjs'
 
-/** `m.resposta` é o que o modelo "viu", ou 'recusa', ou 'queda'. `m.pedidos` são os corpos recebidos. */
+/**
+ * Um só para todas as jornadas, que rodam juntas. `m.foto` é a observação e `m.ficha` a linha de papel: cada uma tem os seus
+ * `pedidos` e a sua `resposta`, que é o que o modelo "viu", ou 'recusa', ou 'queda'. `m.avisos` são os toques que iriam para a Apple.
+ */
 export async function ligarModelo() {
-  const m = { pedidos: [], resposta: null }
+  const m = { foto: { pedidos: [], resposta: null }, ficha: { pedidos: [], resposta: null }, avisos: [], aviso: 201 }
   const s = createServer(async (req, res) => {
     const partes = []
     for await (const p of req) partes.push(p)
-    m.pedidos.push({ rota: req.url, chave: req.headers.authorization, corpo: Buffer.concat(partes).toString() })
-    const queda = m.resposta === 'queda', recusa = m.resposta === 'recusa'
+    const corpo = Buffer.concat(partes).toString()
+    if (req.url === '/aviso') { m.avisos.push({ cabecalhos: req.headers, corpo }); return res.writeHead(m.aviso).end() }
+    const qual = corpo.includes('ficha de papel') ? m.ficha : m.foto
+    qual.pedidos.push({ rota: req.url, chave: req.headers.authorization, corpo })
+    const queda = qual.resposta === 'queda', recusa = qual.resposta === 'recusa'
     res.writeHead(queda ? 500 : 200, { 'content-type': 'application/json' }).end(JSON.stringify(queda
       ? { type: 'error', error: { type: 'api_error', message: 'queda combinada' } }
       : { id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-haiku-5-5', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 }, stop_reason: recusa ? 'refusal' : 'end_turn',
-        content: recusa ? [] : [{ type: 'thinking', thinking: '', signature: 'x' }, { type: 'text', text: JSON.stringify(m.resposta) }] }))
+        content: recusa ? [] : [{ type: 'thinking', thinking: '', signature: 'x' }, { type: 'text', text: JSON.stringify(qual.resposta) }] }))
   })
   await new Promise((ok, erro) => s.once('error', erro).listen(PORTA.modelo, '127.0.0.1', ok))
   m.desligar = () => new Promise((ok) => { s.close(ok); s.closeAllConnections() })
