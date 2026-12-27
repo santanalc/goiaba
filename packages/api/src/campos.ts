@@ -39,6 +39,14 @@ export const consulta: z.ZodType<Consulta> = z.union([
   z.strictObject({ sobre: z.literal('dias abertos') }),
 ])
 
+/** O que uma foto pode mostrar. Sensação e elástico não aparecem numa imagem, então nem existem aqui. */
+export const vista = z.strictObject({
+  nitida: z.boolean().describe('false quando está escura, tremida, longe demais ou não mostra papel, tecido nem dedos'),
+  muco: z.boolean().describe('Se há muco visível. false quer dizer só que você não o viu.'),
+  cor: campos.shape.cor.describe('Cor do muco. null sem muco visível ou quando a luz deixa dúvida.'),
+  sangue: z.boolean().describe('Se há algo vermelho, rosado ou marrom que pode ser sangue'),
+})
+
 /** Tudo o que o agente pode devolver. Cada ferramenta dele produz um destes. */
 export const leitura = z.discriminatedUnion('tipo', [
   z.strictObject({ tipo: z.literal('observação'), campos: lida }),

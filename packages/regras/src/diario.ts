@@ -13,7 +13,7 @@ export type Registro = {
   hora: string | null
   campos: Observacao
   nota?: string
-  origem: 'botões' | 'frase'
+  origem: 'botões' | 'frase' | 'foto'
   corrige?: string
   anulado?: boolean
   /** ordem de chegada no banco, a mesma fila para registros, fechamentos e linhas */

@@ -256,6 +256,7 @@ Montada com os componentes de chat do shadcn (AI Elements), copiados em `apps/we
 - **Falas:** o agente à esquerda em `secondary`, ela à direita em `accent`. A primeira fala sai dos registros do dia, não da IA, e nunca mostra código nem adesivo.
 - **O que ele fez (Trace):** linha discreta, sem cartão, que abre para mostrar o que achou e o que faltou. Só entra o que aconteceu de verdade.
 - **Pedido de confirmação:** cartão tracejado, porque ainda não vale. Traz o que foi entendido, as perguntas, "Ajustar", "Descartar" e "Está certo". Respondido, recolhe em 160 ms e vira uma linha do Trace, que entra em 220 ms, com o que está valendo no diário e "Corrigir".
+- **Foto:** a câmera fica ao lado do "+", só na Conversa. A foto aparece no balão dela e vira "Foto apagada daqui" quando ela confirma ou descarta. No cartão, tudo é pergunta: o que foi visto vem marcado, o resto vem em "Não sei". "Está certo" só liga depois de uma resposta. Antes da primeira foto, uma folha diz o que fotografar e para onde a foto vai.
 - **Resposta:** consulta e dúvida são fala, não cartão, porque não pedem nada. O título em negrito já responde; embaixo vem o que ficou fora da conta. Os dias citados são botões de contorno, no máximo 6. A fonte é uma linha do Trace que abre fora do app.
 - **Volta à aba:** o que já estava na conversa aparece parado. Só o que é novo entra animado.
 - **Rolagem:** a resposta começa na frase dela, no alto. Ela passa pelo que foi entendido antes de chegar em "Está certo".

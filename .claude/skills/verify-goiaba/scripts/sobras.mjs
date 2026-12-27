@@ -1,6 +1,8 @@
-// Procura um texto em tudo o que o agente guardou, abrindo base64 e compressão. Prova que a frase dela não sobra.
+// node sobras.mjs <texto> → sim | não. Procura um texto em tudo o que o agente guardou, abrindo base64 e compressão. Prova que a frase dela não sobra.
+import { execFile } from 'node:child_process'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { promisify } from 'node:util'
 import zlib from 'node:zlib'
 import { COPIA } from './goiaba.mjs'
 
@@ -20,7 +22,10 @@ function* pedacos(v) {
     for (const m of b.toString('latin1').match(/[\w+/=-]{40,}/g) ?? []) yield* abrir(Buffer.from(m, 'base64'))
   } else if (v && typeof v === 'object') for (const x of Object.values(v)) yield* pedacos(x)
 }
-export function sobrou(alvo) {
+/** Em outro processo: a busca ocupa a CPU por segundos, e aqui ela pararia todas as jornadas juntas. */
+export const sobrou = async (alvo) => (await promisify(execFile)(process.execPath, [import.meta.filename, alvo])).stdout.trim() === 'sim'
+
+function procurar(alvo) {
   const db = new DatabaseSync(join(COPIA, 'apps/web/.eve/.workflow-data/world.db'), { readOnly: true })
   try {
     for (const { name } of db.prepare("select name from sqlite_master where type='table'").all())
@@ -28,3 +33,4 @@ export function sobrou(alvo) {
     return false
   } finally { db.close() }
 }
+if (process.argv[1] === import.meta.filename) console.log(procurar(process.argv[2]) ? 'sim' : 'não')

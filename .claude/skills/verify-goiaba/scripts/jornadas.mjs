@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { chromium, webkit } from 'playwright'
 import { abrir, BANCO, CODIGO, HOJE, LOG, PORTA, PROVAS, SEGREDO, U } from './goiaba.mjs'
+import { comExif, ligarModelo, medidas } from './modelo-falso.mjs'
 import { sobrou } from './sobras.mjs'
 
 const { abrirBanco, criarConta, semear } = await abrir()
@@ -264,10 +265,87 @@ const JORNADAS = {
         const eve = (rota, corpo) => fetch(`http://127.0.0.1:${PORTA.agente}/eve/v1/session${rota}`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Basic ' + btoa('goiaba:' + SEGREDO) }, body: JSON.stringify(corpo) })
         const { sessionId } = await (await eve('', { message: `controle${marca}, estava seca` })).json()
         await p.waitForTimeout(2500)
-        ok('a busca enxerga uma conversa aberta', sobrou('controle' + marca))
+        ok('a busca enxerga uma conversa aberta', await sobrou('controle' + marca))
         await eve(`/${sessionId}/end`, {}); await p.waitForTimeout(1500)
-        ok('a frase lida não sobra no agente', !sobrou(marca))
+        ok('a frase lida não sobra no agente', !await sobrou(marca))
         ok('nem no registro do servidor', !readFileSync(LOG, 'utf8').includes(marca))
+      }),
+      parte('foto', async () => {
+        const modelo = await ligarModelo()
+        try {
+          const p = await pagina({ quebra: true }), marca = `gps${process.pid}` // uma das fotos falha de propósito
+          const estudio = await p.context().newPage()
+          await estudio.setViewportSize({ width: 1000, height: 750 })
+          await estudio.setContent('<body style="margin:0;background:#e9e4dc"><div style="position:absolute;inset:90px 140px;background:#faf8f4;box-shadow:0 8px 30px #0003;transform:rotate(-3deg)"></div><div style="position:absolute;left:400px;top:300px;width:220px;height:130px;border-radius:55% 45% 60% 40%;background:#f1ead9;box-shadow:inset -8px -8px 18px #cfc4a855"></div>')
+          const arquivo = { name: 'IMG_0001.jpg', mimeType: 'image/jpeg', buffer: comExif(await estudio.screenshot({ type: 'jpeg', quality: 90 }), marca) }
+          await estudio.close()
+          await p.goto(U + '/conversa')
+          const antes = await contar(p.conta.id), log = p.getByRole('log'), certo = botao(p, 'Está certo'), imagem = log.getByRole('img', { name: 'Foto que você enviou' })
+          const manda = async (gatilho, resposta) => {
+            modelo.resposta = resposta
+            const [escolha] = await Promise.all([p.waitForEvent('filechooser'), gatilho.click()])
+            await escolha.setFiles(arquivo)
+          }
+          const camera = botao(p, 'Enviar uma foto'), viu = { nitida: true, muco: true, cor: 'branco turvo', sangue: false }
+
+          await camera.click()
+          const d = p.getByRole('dialog')
+          ok('antes da primeira foto, diz para onde ela vai', await ve(d.getByText(/A foto vai para a Anthropic/)) && await ve(d.getByText(/Nunca o corpo/)))
+          await p.waitForTimeout(350); await foto(p, 'aviso'); await aria(p, 'aviso')
+          await manda(botao(d, 'Entendi, escolher foto'), viu)
+          await certo.waitFor(); await p.waitForTimeout(400); await foto(p, 'proposta'); await aria(p, 'proposta')
+          ok('a foto não vira registro sozinha', await contar(p.conta.id) === antes && await imagem.isVisible())
+          ok('o que foi visto vem marcado', await grupo(p, 'Tinha muco?').getByLabel('Sim', { exact: true }).isChecked() && await grupo(p, 'Que cor era?').getByLabel('Branco turvo').isChecked())
+          ok('sensação, escorregar e elástico ficam para ela', await grupo(p, 'Ao se limpar, a sensação era').getByLabel('Não sei').isChecked() && await grupo(p, 'O papel escorregou?').getByLabel('Não sei').isChecked() && await grupo(p, 'Quanto esticou entre os dedos?').getByLabel('Não sei').isChecked())
+
+          const [pedido] = modelo.pedidos, corpo = JSON.parse(pedido.corpo), dados = corpo.messages[0].content[0].source, jpeg = Buffer.from(dados.data, 'base64')
+          const [w, h] = medidas(jpeg)
+          ok(`vai um JPEG de até 1280 px (foi ${w}×${h}, de ${medidas(arquivo.buffer).join('×')})`, dados.media_type === 'image/jpeg' && Math.max(w, h) === 1280 && Math.max(...medidas(arquivo.buffer)) > 1280)
+          ok('sem o que a câmera anexa', arquivo.buffer.includes(marca) && !jpeg.includes(marca)) // o WebKit escreve um EXIF próprio, só com o tamanho da imagem
+          const semFoto = pedido.corpo.replace(dados.data, '')
+          ok('sem conta, e-mail nem dia dela', ![p.conta.id, p.conta.email, HOJE].some((x) => semFoto.includes(x)))
+          ok('pede o Haiku com formato fixo, e com a chave de prova', corpo.model === 'claude-haiku-5-5' && corpo.output_config.format.type === 'json_schema' && pedido.chave === 'Bearer de-prova')
+
+          await grupo(p, 'Ao se limpar, a sensação era').getByText('Úmida', { exact: true }).click(); await certo.click()
+          ok('mostra que guardou e apaga a foto', await ve(p.getByText('Guardada no diário')) && await ve(log.getByText('Foto apagada')) && !await imagem.count() && !(await p.content()).includes('data:image/jpeg'))
+          const [r] = await uma(`select campos, origem from registro where user_id='${p.conta.id}' order by ordem desc limit 1`)
+          ok('o banco tem a origem e só o que ela confirmou', r.origem === 'foto' && r.campos.sensacao === 'úmida' && r.campos.cor === 'branco turvo' && r.campos.lubrificante === null && r.campos.estica_cm === null)
+          await p.waitForTimeout(350); await foto(p, 'guardada'); await banco(p, 'guardada')
+
+          await manda(camera, { nitida: true, muco: false, cor: null, sangue: false })
+          ok('não ver muco não quer dizer que não havia', await ve(log.getByText(/Isso não quer dizer que não havia/)) && await grupo(p, 'Tinha muco?').getByLabel('Não sei').isChecked())
+          ok('sem nenhuma resposta não deixa guardar', await certo.isDisabled())
+          await p.waitForTimeout(400); await foto(p, 'sem-muco')
+          await grupo(p, 'Ao se limpar, a sensação era').getByText('Seca', { exact: true }).click(); ok('com uma resposta deixa', await certo.isEnabled())
+          await botao(p, 'Descartar').click()
+          ok('descartar apaga a foto e não guarda', await ve(p.getByText('Descartada. Nada foi guardado.')) && !await imagem.count() && await contar(p.conta.id) === antes + 1)
+
+          await manda(camera, { ...viu, cor: null, sangue: true })
+          const fluxo = grupo(p, 'Parece sangue. Como estava o fluxo?'); await fluxo.waitFor()
+          ok('se parece sangue, pergunta antes de guardar', await certo.isDisabled())
+          await p.waitForTimeout(400); await foto(p, 'sangue')
+          await fluxo.getByText('Não era sangue').click(); await certo.click(); await log.getByText('Guardada no diário').nth(1).waitFor()
+          const [s] = await uma(`select campos from registro where user_id='${p.conta.id}' order by ordem desc limit 1`)
+          ok('“não era sangue” não vira sangramento, e a cor fica “não sei”', s.campos.sangue === null && s.campos.muco === 'sim' && s.campos.cor === null)
+
+          await manda(camera, 'recusa')
+          ok('se o modelo recusa, as perguntas continuam', await ve(log.getByText('Não deu para ler esta foto. Como foi?')) && await certo.isDisabled())
+          await botao(p, 'Descartar').click(); await some(certo)
+
+          await manda(camera, 'queda')
+          ok('se falha, a foto continua na tela', await ve(p.getByText(/Sua foto continua nesta tela/)) && await imagem.isVisible())
+          await p.waitForTimeout(400); await foto(p, 'falhou')
+          modelo.resposta = viu; await botao(p, 'Tentar de novo').click()
+          ok('tentar de novo olha', await ve(certo)); await botao(p, 'Descartar').click(); await some(certo)
+          await manda(camera, 'queda'); await botao(p, 'Apagar foto').click()
+          ok('ou ela apaga a foto', await some(imagem) && !await p.getByText(/Sua foto continua/).count())
+
+          const pedaco = dados.data.slice(2000, 2080), tabelas = (await uma(`select table_name n from information_schema.tables where table_schema='public'`)).map((x) => x.n)
+          const noBanco = async (x) => (await Promise.all(tabelas.map((t) => uma(`select 1 from "${t}" t where strpos(t::text, '${x}') > 0 limit 1`)))).some((l) => l.length)
+          ok('a busca no banco enxerga o que existe', await noBanco(p.conta.email))
+          ok('nada da foto sobra no banco, no agente nem no registro do servidor', !await noBanco(pedaco) && !await sobrou(pedaco) && !readFileSync(LOG, 'utf8').includes(pedaco))
+          ok('o aviso da primeira foto não se repete', !await d.count() || !await d.isVisible())
+        } finally { await modelo.desligar() }
       }),
     ]
   },

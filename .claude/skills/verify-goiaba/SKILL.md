@@ -32,7 +32,7 @@ Está pronto quando a última linha é `Pronto: http://localhost:3002`. Ela só 
 
 Para desligar, veja Cleanup.
 
-**Duas ao mesmo tempo:** a prova roda ao lado do app real. Duas provas não rodam juntas, porque as portas 3002, 4284 e 5434 são fixas. Se uma delas for de outro processo, `subir` recusa e diz qual é. Não mate esse processo.
+**Duas ao mesmo tempo:** a prova roda ao lado do app real. Duas provas não rodam juntas, porque as portas 3002, 4284, 4285 e 5434 são fixas. Se uma delas for de outro processo, `subir` recusa e diz qual é. Não mate esse processo.
 
 ## Doctor
 
@@ -47,7 +47,7 @@ Só lê. Confere se as portas são dos processos que esta prova abriu, se o buil
 ## Drive
 
 ```
-node .claude/skills/verify-goiaba/scripts/goiaba.mjs provar                       # tudo, uns 40 segundos
+node .claude/skills/verify-goiaba/scripts/goiaba.mjs provar                       # tudo, uns 20 segundos
 node .claude/skills/verify-goiaba/scripts/goiaba.mjs provar fechar-o-dia conversa # só essas
 ```
 
@@ -77,10 +77,10 @@ Regras da prova:
 - Use a tela. Não grave no banco para simular uma ação dela, nem chame a rota da API no lugar do botão.
 - Mostre a ação e o estado que resultou, não só a última tela.
 - Confira o banco além da tela. Várias regras do Goiaba só aparecem lá, como guardar o registro antigo ao corrigir.
-- Só o modelo de IA é falso (`MODELO=falso`), porque ele já é uma fronteira externa. O agente, o login e o banco são os de verdade.
+- Só o modelo de IA é falso, porque ele já é uma fronteira externa: `MODELO=falso` para as frases e um servidor local (`FOTO_URL`) para as fotos. O agente, o login e o banco são os de verdade.
 - Abra as fotos. Uma checagem de texto não vê um aviso cobrindo um botão.
 
-O que esta prova **não** cobre: iPhone real, a sensação do movimento na mão, Face ID real, teclado do iPhone sobre a conversa, leitura com o Haiku (`bun run avaliar`, cobrado), envio de e-mail, Vercel e Neon. Diga isso quando a mudança tocar nesses pontos.
+O que esta prova **não** cobre: iPhone real, a sensação do movimento na mão, Face ID real, teclado do iPhone sobre a conversa, leitura de frases com o Haiku (`bun run avaliar`, cobrado), leitura de fotos com o Haiku, a câmera e o formato HEIC, envio de e-mail, Vercel e Neon. Diga isso quando a mudança tocar nesses pontos.
 
 ## Cleanup
 
@@ -97,6 +97,7 @@ Encerra o grupo de processos que `subir` abriu e depois procura, pelo caminho da
 
 - [scripts/goiaba.mjs](scripts/goiaba.mjs): `subir`, `doutor`, `provar [jornada…]`, `descer [--tudo]`. Sai com 0 quando deu certo e 1 quando falhou.
 - [scripts/jornadas.mjs](scripts/jornadas.mjs): as jornadas. É chamado por `provar`.
+- [scripts/modelo-falso.mjs](scripts/modelo-falso.mjs): o servidor que faz o papel da Anthropic na parte `foto`.
 - [scripts/sobras.mjs](scripts/sobras.mjs): procura um texto em tudo o que o agente guardou. É chamado pela jornada `conversa`.
 
 Para manter o mapa em dia quando o app mudar: `/pstack:maintain-verification-skill`.

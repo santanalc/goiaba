@@ -43,7 +43,7 @@ Deixe detalhe de implementação fora do mapa.
 ## Features
 
 - [Registrar](./registrar.md) cobre anotar por botões, corrigir, anular, repetir, falha de rede e primeiro dia.
-- [Conversa](./conversa.md) cobre escrever uma frase, conferir, completar, ajustar, descartar, perguntar ao diário, tirar dúvida e o apagamento da frase.
+- [Conversa](./conversa.md) cobre escrever uma frase, conferir, completar, ajustar, descartar, perguntar ao diário, tirar dúvida, mandar foto e o apagamento da frase e da foto.
 - [Fechar o dia](./fechar-o-dia.md) cobre copiar do papel, comparar, escolher e reabrir.
 - [Ficha e PDF](./ficha-e-pdf.md) cobre ver os dias, começar linha nova e gerar o PDF sem o que é íntimo.
 - [Entrar](./entrar.md) cobre código por e-mail, Face ID, sair e cadastro fechado.

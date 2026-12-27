@@ -13,6 +13,9 @@ Ela escreve uma frase, o agente devolve os campos que entendeu e nada entra no d
 - `conversa-perguntar` responde sobre um dia, a última vez, quantos dias, o dia da linha e os dias abertos, e diz o que ficou fora da conta.
 - `conversa-duvida` mostra texto pronto com fonte, ou diz que não sabe.
 - `conversa-hoje-pode` nunca responde se pode.
+- `conversa-foto` olha uma foto, marca só o que se vê e pergunta o resto.
+- `conversa-foto-aviso` diz para onde a foto vai antes da primeira.
+- `conversa-foto-apaga` tira a foto da tela ao confirmar ou descartar, e nada dela fica no banco, no agente nem no registro do servidor.
 - `conversa-falha` mantém a frase na tela para tentar de novo.
 - `conversa-apaga` apaga a frase do lado do agente depois de ler.
 
@@ -20,6 +23,7 @@ Ela escreve uma frase, o agente devolve os campos que entendeu e nada entra no d
 
 - Escrever em `Escreva como foi` na aba `Hoje`. O app abre a conversa.
 - Abrir a aba `Conversa` e escrever, ou tocar em um dos exemplos.
+- Tocar em `Enviar uma foto`, ao lado do `+`, na aba `Conversa`.
 - Para ler todas as dúvidas: `Ajustes`, `Dúvidas sobre o método`, ou `Ver todas as dúvidas` numa resposta.
 
 ## Driving it with goiaba.mjs
@@ -39,11 +43,16 @@ Preconditions:
 - **Tirar dúvida.** Tocar em `O que é o dia ápice?`. Parte `tirar dúvida`. Aparece o texto e o link `Legenda oficial da ficha`. Enviar `hoje pode?` mostra que o app não serve para decidir isso.
 - **Falhar.** A rota é derrubada. Parte `falha ao ler`. Aparece `Sua frase continua aqui` e `Tentar de novo` lê.
 - **Apagar.** Parte `a frase não sobra`. A busca acha uma conversa de controle ainda aberta e não acha a frase lida.
+- **Mandar foto.** Tocar em `Enviar uma foto`, depois em `Entendi, escolher foto`. Parte `foto`. O cartão marca `Sim` em `Tinha muco?` e a cor, e deixa a sensação em `Não sei`. `Está certo` grava com origem `foto` e o balão vira `Foto apagada daqui`.
+- **Não achar muco.** Aparece `Isso não quer dizer que não havia`, com `Não sei` marcado, e `Está certo` fica desligado até ela responder algo.
+- **Parecer sangue.** A pergunta do fluxo traz `Não era sangue`.
+- **Falhar com foto.** Aparece `Sua foto continua nesta tela`, com `Apagar foto` e `Tentar de novo`.
 - **Proof.** `conversa/confirmar-*-proposta.png`, `confirmar-*-guardada.png`, `confirmar-*-guardada.banco.json` e `resultado.txt`.
 
 ## Gotchas
 
 - O leitor desta prova reconhece palavras-chave. Ele prova o caminho, não a qualidade da leitura do Haiku.
+- Na parte `foto`, um servidor de mentira na porta 4285 faz o papel da Anthropic. Ele prova o pedido que sai (JPEG reduzido, sem os dados da câmera, sem dados da conta) e cada resposta possível. Não prova que o Haiku acerta a cor.
 - O leitor desta prova só trata como pergunta o que termina com `?`. O Haiku não precisa disso.
 - `comprei pão` e `bom dia` não têm observação e precisam terminar sem cartão.
 - Pode haver mais de um cartão na tela. Se um anterior ficou aberto, `Está certo` acha dois botões.

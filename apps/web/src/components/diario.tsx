@@ -1,12 +1,12 @@
 'use client'
-import { diaDeHoje, descrever, fechoDe, ficha, type Consulta, type DiaFicha, type Diario, type Fechamento, type IdDuvida, type Linha, type Observacao, type Papel, type Registro } from '@goiaba/regras'
+import { diaDeHoje, descrever, fechoDe, ficha, VAZIA, type Consulta, type DiaFicha, type Diario, type Fechamento, type IdDuvida, type Linha, type Observacao, type Papel, type Registro } from '@goiaba/regras'
 import { Botao } from '@goiaba/ui/botao'
 import { usePathname } from 'next/navigation'
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api, explicar, semSessao } from '@/cliente'
 import { FolhaRegistro } from './registro'
 
-export type Mensagem = { id: string; de: 'ela' | 'app'; texto: string; proposta?: Observacao; /** o que o agente leu, antes de ela completar */ lido?: Observacao; /** o que entrou no diário */ registro?: Registro; perguntarFluxo?: boolean; /** pergunta sobre o diário, com o dia em que ela perguntou */ consulta?: { pedido: Consulta; hoje: string }; /** null = nenhuma resposta com fonte serve */ duvida?: IdDuvida | null; estado?: 'esperando' | 'guardada' | 'descartada' | 'lendo' | 'erro' }
+export type Mensagem = { id: string; de: 'ela' | 'app'; texto: string; /** foto dela, só na memória desta tela. 'apagada' depois que ela confirma ou descarta */ foto?: string; /** resposta a esta foto (id da mensagem dela) */ daFoto?: string; proposta?: Observacao; /** o que o agente leu, antes de ela completar. Sem ele, a foto não deu para ler */ lido?: Observacao; /** o que entrou no diário */ registro?: Registro; perguntarFluxo?: boolean; /** pergunta sobre o diário, com o dia em que ela perguntou */ consulta?: { pedido: Consulta; hoje: string }; /** null = nenhuma resposta com fonte serve */ duvida?: IdDuvida | null; estado?: 'esperando' | 'guardada' | 'descartada' | 'lendo' | 'erro' }
 type Novo = { campos: Observacao; nota?: string; origem: Registro['origem']; dia?: string; hora?: string | null; corrige?: Registro; anulado?: boolean }
 type Pedido = { dia: string; corrige?: Registro; campos?: Observacao; aoGuardar?: (r: Registro) => void }
 
@@ -18,6 +18,8 @@ type Contexto = {
   mudarMensagens: (f: (m: Mensagem[]) => Mensagem[]) => void
   /** Manda a frase para o agente ler. Com `id`, tenta de novo uma que falhou. */
   enviarFrase: (texto: string, id?: string) => Promise<void>
+  /** Manda a foto (data URL de um JPEG) para ser olhada. Ela não vai para o banco. */
+  enviarFoto: (foto: string, id?: string) => Promise<void>
   /** As três escritas só terminam quando o banco confirma. Se falham, lançam um Error com o que dizer a ela. */
   guardar: (n: Novo) => Promise<Registro>
   fechar: (f: { dia: string; papel: Papel; ficou: Fechamento['ficou']; vista: Papel }) => Promise<Fechamento>
@@ -108,32 +110,47 @@ export function ProvedorDiario({ inicial, hoje: hojeInicial, children }: { inici
     setDiario((d) => ({ ...d, registros: juntar(d.registros, r) }))
     const feito = anulado ? 'Anulada' : corrige?.anulado ? 'Restaurada' : corrige ? 'Corrigida' : 'Guardada'
     // Na conversa a própria linha “Guardada no diário” avisa; o aviso por cima taparia o agente.
-    if (origem !== 'frase' || reabriu) avisar(reabriu ? `${feito}. O dia voltou a ficar aberto.` : anulado ? 'Anulada. Ela continua no histórico do dia.' : `${feito}: ${descrever(r.campos).toLowerCase()}`, r)
+    if (origem === 'botões' || reabriu) avisar(reabriu ? `${feito}. O dia voltou a ficar aberto.` : anulado ? 'Anulada. Ela continua no histórico do dia.' : `${feito}: ${descrever(r.campos).toLowerCase()}`, r)
     return r
   }, [avisar, diario, escrever, hoje])
 
-  const enviarFrase = useCallback(async (texto: string, repetida?: string) => {
+  /** Põe a mensagem dela na conversa, espera a leitura e junta a resposta. Se falhar, a mensagem fica, para tentar de novo. */
+  const perguntar = useCallback(async (dela: Pick<Mensagem, 'texto' | 'foto'>, repetida: string | undefined, ler: (id: string, signal: AbortSignal) => Promise<Omit<Mensagem, 'id' | 'de'>>) => {
     const id = repetida ?? crypto.randomUUID()
     const estado = (e: Mensagem['estado']) => (ms: Mensagem[]) => ms.map((m) => (m.id === id ? { ...m, estado: e } : m))
-    mudarMensagens((ms) => (repetida ? estado('lendo')(ms) : [...ms, { id, de: 'ela', texto, estado: 'lendo' }]))
+    mudarMensagens((ms) => (repetida ? estado('lendo')(ms) : [...ms, { id, de: 'ela', ...dela, estado: 'lendo' }]))
     try {
-      const lido = await api.frase.ler({ texto }, { signal: AbortSignal.timeout(40_000) })
-      const resposta: Omit<Mensagem, 'id' | 'de'> = !lido
-        ? { texto: 'Não entendi essa. Conte a sensação ao se limpar e se havia muco, pergunte sobre o diário, ou toque no + para usar os botões.' }
-        : lido.tipo === 'consulta' ? { texto: '', consulta: { pedido: lido.consulta, hoje } }
-        : lido.tipo === 'dúvida' ? { texto: '', duvida: lido.duvida }
-        : { texto: 'Entendi assim. Confere?', proposta: lido.campos, lido: lido.campos, perguntarFluxo: lido.perguntarFluxo, estado: 'esperando' }
+      const resposta = await ler(id, AbortSignal.timeout(40_000))
       mudarMensagens((ms) => [...estado(undefined)(ms), { id: crypto.randomUUID(), de: 'app', ...resposta }])
     } catch (e) {
       if (semSessao(e)) location.assign('/entrar')
       mudarMensagens(estado('erro'))
     }
-  }, [hoje])
+  }, [])
+
+  const enviarFrase = useCallback((texto: string, repetida?: string) => perguntar({ texto }, repetida, async (_, signal) => {
+    const lido = await api.frase.ler({ texto }, { signal })
+    return !lido
+      ? { texto: 'Não entendi essa. Conte a sensação ao se limpar e se havia muco, pergunte sobre o diário, ou toque no + para usar os botões.' }
+      : lido.tipo === 'consulta' ? { texto: '', consulta: { pedido: lido.consulta, hoje } }
+      : lido.tipo === 'dúvida' ? { texto: '', duvida: lido.duvida }
+      : { texto: 'Entendi assim. Confere?', proposta: lido.campos, lido: lido.campos, perguntarFluxo: lido.perguntarFluxo, estado: 'esperando' }
+  }), [hoje, perguntar])
+
+  const enviarFoto = useCallback((foto: string, repetida?: string) => perguntar({ texto: '', foto }, repetida, async (id, signal) => {
+    const visto = await api.foto.ler({ jpeg: foto.slice(foto.indexOf(',') + 1) }, { signal })
+    return {
+      texto: !visto ? 'Não deu para ler esta foto. Como foi?'
+        : visto.campos.muco !== 'sim' ? 'Não achei muco nesta foto. Isso não quer dizer que não havia. Como foi?'
+        : visto.campos.cor ? `Parece muco ${visto.campos.cor}. A luz muda a cor, então confira.` : 'Parece muco, mas a cor não ficou clara. Como foi?',
+      proposta: visto?.campos ?? VAZIA, lido: visto?.campos, perguntarFluxo: visto?.perguntarFluxo, daFoto: id, estado: 'esperando',
+    }
+  }), [perguntar])
 
   const valor = useMemo<Contexto>(() => {
     const dias = ficha(diario, hoje)
     return {
-      diario, dias, hoje: dias.at(-1)!, mensagens, mudarMensagens, enviarFrase, guardar, avisar, recem, limparRecem: () => setRecem(null),
+      diario, dias, hoje: dias.at(-1)!, mensagens, mudarMensagens, enviarFrase, enviarFoto, guardar, avisar, recem, limparRecem: () => setRecem(null),
       fechar: async (f) => {
         const r = await escrever(f, (id, o) => api.diario.fechar({ ...f, id }, o))
         setRecem(f.dia)
@@ -147,7 +164,7 @@ export function ProvedorDiario({ inicial, hoje: hojeInicial, children }: { inici
       },
       abrir: (p) => setPedido({ dia: hoje, ...p }),
     }
-  }, [diario, hoje, mensagens, enviarFrase, guardar, avisar, recem, escrever])
+  }, [diario, hoje, mensagens, enviarFrase, enviarFoto, guardar, avisar, recem, escrever])
 
   return (
     <Ctx value={valor}>

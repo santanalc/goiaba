@@ -11,7 +11,7 @@ export const RAIZ = join(import.meta.dirname, '../../../..')
 export const BASE = join(homedir(), '.cache/goiaba-prova') // fora do repositório: o Next e o Tailwind se confundem com uma cópia aninhada
 export const COPIA = join(BASE, 'app')
 export const PROVAS = join(RAIZ, '.local/provas')
-export const PORTA = { app: 3002, agente: 4284, banco: 5434 }
+export const PORTA = { app: 3002, agente: 4284, banco: 5434, modelo: 4285 } // `modelo` só abre durante a jornada da foto
 export const U = `http://localhost:${PORTA.app}`
 export const HOJE = '2026-07-14' // o último dia do diário fictício
 export const BANCO = `postgres://goiaba@127.0.0.1:${PORTA.banco}/postgres`
@@ -24,7 +24,7 @@ const ambiente = {
   ...process.env, PATH: `/opt/homebrew/bin:${process.env.PATH}`, LC_ALL: 'C',
   DATABASE_URL: BANCO, BETTER_AUTH_URL: U, BETTER_AUTH_SECRET: SEGREDO, AGENTE_SEGREDO: SEGREDO,
   AGENTE_URL: `http://127.0.0.1:${PORTA.agente}`, EVE_NEXT_PRODUCTION_PORT: String(PORTA.agente),
-  HOJE_FIXO: HOJE, PASTA_EMAILS: join(BASE, 'emails'), MODELO: 'falso', ANTHROPIC_API_KEY: '',
+  HOJE_FIXO: HOJE, PASTA_EMAILS: join(BASE, 'emails'), MODELO: 'falso', ANTHROPIC_API_KEY: '', FOTO_URL: `http://127.0.0.1:${PORTA.modelo}`,
   NEXT_TELEMETRY_DISABLED: '1', EVE_TELEMETRY_DISABLED: '1',
 }
 const roda = (cmd, args, o) => execFileSync(cmd, args, { encoding: 'utf8', env: ambiente, stdio: ['ignore', 'pipe', 'pipe'], ...o })
@@ -52,7 +52,8 @@ async function descer(tudo) {
   // Derrubar só o Next pode deixar o agente órfão, girando a 100% de CPU sem porta aberta.
   for (const p of daCopia()) tenta(() => process.kill(p, 'SIGKILL'))
   if (existsSync(PG)) tenta(() => roda('pg_ctl', ['-D', PG, '-m', 'fast', '-w', 'stop']))
-  for (const x of [PG, ESTADO, join(BASE, 'emails'), LOG, ...(tudo ? [BASE] : [])]) rmSync(x, { recursive: true, force: true })
+  // O que o agente guardou também sai: acumulado de várias rodadas, deixa a busca de sobras lenta.
+  for (const x of [PG, ESTADO, join(BASE, 'emails'), LOG, join(COPIA, 'apps/web/.eve/.workflow-data'), ...(tudo ? [BASE] : [])]) rmSync(x, { recursive: true, force: true })
   await espera(200)
   const sobrou = daCopia()
   if (sobrou.length) throw new Error(`Ainda há processos da cópia: ${sobrou.join(', ')}`)

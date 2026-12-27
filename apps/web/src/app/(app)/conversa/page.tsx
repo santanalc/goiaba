@@ -2,7 +2,7 @@
 import { diaMes, valendo } from '@goiaba/regras'
 import { Botao, botao } from '@goiaba/ui/botao'
 import { Aviso } from '@goiaba/ui/superficie'
-import { ScanText } from 'lucide-react'
+import { ImageOff, ScanText } from 'lucide-react'
 import Link from 'next/link'
 import { useState } from 'react'
 import { useDiario } from '@/components/diario'
@@ -35,11 +35,12 @@ function Abertura() {
 }
 
 export default function Conversa() {
-  const { mensagens, enviarFrase: enviar, abrir } = useDiario()
+  const { mensagens, mudarMensagens, enviarFrase: enviar, enviarFoto, abrir } = useDiario()
   const [jaVistas] = useState(() => new Set(mensagens.map((m) => m.id))) // ao voltar para a aba, só o que é novo se mexe
-  const lendo = mensagens.some((m) => m.estado === 'lendo')
+  const lida = mensagens.find((m) => m.estado === 'lendo')
+  const lendo = !!lida
   const ultima = mensagens.at(-1)?.estado
-  const estado = lendo ? 'Lendo sua frase…' : mensagens.some((m) => m.estado === 'esperando') ? 'Esperando você conferir' : ultima === 'guardada' ? 'Observação guardada' : ultima === 'descartada' ? 'Nada foi guardado' : ''
+  const estado = lida ? (lida.foto ? 'Olhando sua foto…' : 'Lendo sua frase…') : mensagens.some((m) => m.estado === 'esperando') ? 'Esperando você conferir' : ultima === 'guardada' ? 'Observação guardada' : ultima === 'descartada' ? 'Nada foi guardado' : ''
 
   return (
     // No celular ocupa o espaço entre o topo e as abas; quem rola é a conversa, não a página.
@@ -61,11 +62,21 @@ export default function Conversa() {
               {mensagens.map((m) => (
                 <MessageScrollerItem key={m.id} messageId={m.id} scrollAnchor={m.de === 'ela'} className={`flex flex-col gap-3 ${jaVistas.has(m.id) ? PARADA : ''}`}>
                   {m.de === 'ela'
-                    ? <Message align="end" className="entra"><MessageContent><Bubble align="end" variant="tinted"><BubbleContent><span className="sr-only">Você: </span>{m.texto}</BubbleContent></Bubble></MessageContent></Message>
+                    ? <Message align="end" className="entra"><MessageContent><Bubble align="end" variant="tinted">
+                      <BubbleContent className={m.foto && m.foto !== 'apagada' ? 'p-1.5' : ''}>
+                        <span className="sr-only">Você: </span>
+                        {m.foto === 'apagada' ? <span className="flex items-center gap-2 text-sm"><ImageOff aria-hidden className="size-4" />Foto apagada daqui</span>
+                          : m.foto ? <img src={m.foto} alt="Foto que você enviou" className="max-h-60 max-w-full rounded-[1.1rem]" />
+                          : m.texto}
+                      </BubbleContent>
+                    </Bubble></MessageContent></Message>
                     : m.consulta || m.duvida !== undefined ? <Resposta m={m} />
                     : <Fala antes={<Leitura m={m} />} depois={m.proposta && <Proposta m={m} />}>{m.texto}</Fala>}
-                  {m.estado === 'lendo' && <Trace className="entra"><TraceLine status="running"><TraceIcon><ScanText /></TraceIcon><TraceTitle>Lendo sua frase</TraceTitle></TraceLine></Trace>}
-                  {m.estado === 'erro' && <Aviso tom="erro" acao={<Botao variante="contorno" disabled={lendo} onClick={() => enviar(m.texto, m.id)}>Tentar de novo</Botao>}>Não consegui ler agora e nada foi guardado. Sua frase continua aqui.</Aviso>}
+                  {m.estado === 'lendo' && <Trace className="entra"><TraceLine status="running"><TraceIcon><ScanText /></TraceIcon><TraceTitle>{m.foto ? 'Olhando sua foto' : 'Lendo sua frase'}</TraceTitle></TraceLine></Trace>}
+                  {m.estado === 'erro' && <Aviso tom="erro" acao={<>
+                    {m.foto && <Botao variante="texto" className="px-3!" disabled={lendo} onClick={() => mudarMensagens((ms) => ms.map((x) => (x.id === m.id ? { ...x, foto: 'apagada', estado: 'descartada' } : x)))}>Apagar foto</Botao>}
+                    <Botao variante="contorno" disabled={lendo} onClick={() => (m.foto ? enviarFoto(m.foto, m.id) : enviar(m.texto, m.id))}>Tentar de novo</Botao>
+                  </>}>{m.foto ? 'Não consegui olhar agora e nada foi guardado. Sua foto continua nesta tela.' : 'Não consegui ler agora e nada foi guardado. Sua frase continua aqui.'}</Aviso>}
                 </MessageScrollerItem>
               ))}
             </MessageScrollerContent>

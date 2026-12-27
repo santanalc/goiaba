@@ -21,7 +21,7 @@ export const registro = pgTable('registro', {
   hora: text(),
   campos: jsonb().$type<Observacao>().notNull(),
   nota: text(),
-  origem: text({ enum: ['botões', 'frase'] }).notNull(),
+  origem: text({ enum: ['botões', 'frase', 'foto'] }).notNull(),
   corrige: uuid().references((): AnyPgColumn => registro.id),
   anulado: boolean().notNull().default(false),
   codigo: text().notNull(),

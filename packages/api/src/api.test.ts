@@ -24,9 +24,10 @@ after(async () => {
 })
 
 let ela: string, outra: string
-const como = (userId: string | null, mais: Partial<Contexto> = {}) => createRouterClient(rotas, { context: { db, userId, hoje: HOJE, lerFrase: async () => null, ...mais } })
+const como = (userId: string | null, mais: Partial<Contexto> = {}) => createRouterClient(rotas, { context: { db, userId, hoje: HOJE, lerFrase: async () => null, lerFoto: async () => null, ...mais } })
 const seca = { ...VAZIA, sensacao: 'seca', muco: 'não', lubrificante: false } as const
 const nova = (mais = {}) => ({ id: uuid(), dia: HOJE, hora: '08:00', campos: { ...seca }, origem: 'botões' as const, ...mais })
+const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0]).toString('base64')
 const erro = (code: string) => (e: { code?: string }) => { assert.equal(e.code, code); return true }
 
 before(async () => {
@@ -40,7 +41,7 @@ test('sem sessão, nenhuma rota responde', async () => {
   for (const f of [
     () => c.diario.ler(), () => c.diario.anotar(nova()), () => c.diario.linha({ id: uuid(), dia: HOJE, desfeita: false }),
     () => c.diario.fechar({ id: uuid(), dia: HOJE, ficou: 'app', papel: { codigo: '', adesivo: null, marca: null }, vista: { codigo: '', adesivo: null, marca: null } }),
-    () => c.frase.ler({ texto: 'seca' }),
+    () => c.frase.ler({ texto: 'seca' }), () => c.foto.ler({ jpeg: JPEG }),
   ]) await assert.rejects(f, erro('UNAUTHORIZED'))
 })
 
@@ -149,4 +150,30 @@ test('ler uma frase nunca grava, e resposta fora do formato vira nada', async ()
     'texto solto', null,
   ]) assert.equal(await ler(ruim), null)
   assert.equal(await contar(), antes)
+})
+
+test('ler uma foto nunca grava, e não ver muco nunca vira “sem muco”', async () => {
+  const antes = await db.$count(registro)
+  const ler = (x: unknown) => como(ela, { lerFoto: async () => x }).foto.ler({ jpeg: JPEG })
+  const viu = { nitida: true, muco: true, cor: 'branco turvo', sangue: false }
+  assert.deepEqual(await ler(viu), { campos: { ...VAZIA, muco: 'sim', cor: 'branco turvo' }, perguntarFluxo: false })
+  // Sem muco à vista: tudo continua “não sei”, e uma cor solta não entra.
+  assert.deepEqual(await ler({ ...viu, muco: false }), { campos: VAZIA, perguntarFluxo: false })
+  assert.deepEqual(await ler({ ...viu, muco: false, cor: null, sangue: true }), { campos: VAZIA, perguntarFluxo: true })
+  for (const ruim of [
+    { ...viu, nitida: false }, // o que ele achou numa foto ruim não vale
+    { ...viu, cor: 'verde' },
+    { ...viu, sensacao: 'seca' },
+    { ...viu, estica_cm: 3 },
+    'seguro', null,
+  ]) assert.equal(await ler(ruim), null)
+  assert.equal(await db.$count(registro), antes)
+})
+
+test('só entra um JPEG, e de tamanho razoável', async () => {
+  let chamadas = 0
+  const c = como(ela, { lerFoto: async () => { chamadas++; return null } }).foto
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 0]).toString('base64')
+  for (const jpeg of ['', png, '/9j/ não é base64', JPEG + 'A'.repeat(3_000_000)]) await assert.rejects(c.ler({ jpeg }), erro('BAD_REQUEST'))
+  assert.equal(chamadas, 0)
 })

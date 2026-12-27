@@ -18,7 +18,7 @@ Abra http://localhost:3001 e entre com `teste@goiaba.local`. Nenhum e-mail é en
 - `bun run test` roda as regras, o diário e a API. A API usa um banco só de teste.
 - `node .claude/skills/verify-goiaba/scripts/goiaba.mjs subir` e depois `provar` usam o app pela tela, numa cópia descartável, e guardam fotos em `.local/provas`. Detalhes na skill [verify-goiaba](.claude/skills/verify-goiaba/SKILL.md).
 - `bun run avaliar` testa a leitura de 28 frases e 18 perguntas inventadas. Com o Haiku, cada rodada é cobrada na sua chave.
-- `MODELO=falso` em `apps/web/.env` lê as frases por palavras-chave, sem IA. Para usar o Haiku, apague essa linha e preencha `ANTHROPIC_API_KEY`.
+- `MODELO=falso` em `apps/web/.env` lê as frases por palavras-chave, sem IA, e nesse modo ninguém olha as fotos: o app só faz as perguntas. Para usar o Haiku, apague essa linha e preencha `ANTHROPIC_API_KEY`.
 
 ## Onde fica cada coisa
 

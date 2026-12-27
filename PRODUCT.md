@@ -32,7 +32,7 @@ A IA só transforma a frase em campos, ou escolhe qual pergunta ela fez. Código
 ## Capabilities and Constraints
 
 - Entrega 1: registrar por botões, registrar por frase com cartão de confirmação, fechar o dia, ficha, corrigir e PDF de um período. Campos: sensação, muco, sangramento, dor e relação.
-- Entrega 2, pronta em parte: consultas ao diário e dúvidas com fonte. Falta a foto da observação. Entrega 3: importar a ficha de papel por foto, lembrete discreto.
+- Entrega 2: consultas ao diário, dúvidas com fonte e foto da observação. A leitura da foto ainda não foi testada com o modelo de verdade. Entrega 3: importar a ficha de papel por foto, lembrete discreto.
 - Fora da v1: previsão de fertilidade, vídeo, Apple Watch, uso sem internet.
 - "Não sei", "não olhei" e dia sem registro nunca viram "seco".
 - O app nunca diz "seguro", "infértil" ou "hoje pode".
@@ -42,6 +42,8 @@ A IA só transforma a frase em campos, ou escolhe qual pergunta ela fez. Código
 - Dúvida sobre o método: texto fixo com fonte (`duvidas.ts`). O agente só escolhe qual. Sem fonte, o app diz que não sabe responder. "Hoje pode?" tem uma resposta fixa: o app não serve para isso.
 - Consulta ainda não entende dia da semana ("na terça"): ela diz a data.
 - A frase não fica guardada: o agente lê, devolve os campos e a conversa é apagada.
+- Foto da observação: o modelo diz só o que se vê (muco, cor e algo que parece sangue). Sensação, escorregar e elástico continuam perguntas. Não ver muco vira "não sei", nunca "não". Nada entra sem ela confirmar.
+- A foto não passa pelo agente e nunca é gravada pelo app. Ela some da tela quando a observação é confirmada ou descartada. Na Anthropic, a regra geral é apagar em até 30 dias, com exceção para lei e filtro de segurança. O app diz isso antes da primeira foto.
 - Entrada por Face ID ou código de e-mail; cadastro fechado.
 - Adesivo amarelo nunca é sugerido; ela pode marcar à mão.
 - No PDF, relações e notas pessoais só entram se ela marcar.

@@ -1,9 +1,9 @@
 import { fechamento, linha, registro, type Banco } from '@goiaba/db'
-import { codificar, comparar, ficha, somar, TABELA, type Diario, type Fechamento, type Linha, type Registro } from '@goiaba/regras'
+import { codificar, comparar, ficha, somar, TABELA, VAZIA, type Diario, type Fechamento, type Linha, type Registro } from '@goiaba/regras'
 import { ORPCError, os, type RouterClient } from '@orpc/server'
 import { eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
-import { arrumar, campos, leitura } from './campos.ts'
+import { arrumar, campos, leitura, vista } from './campos.ts'
 
 export type Contexto = {
   db: Banco
@@ -12,6 +12,8 @@ export type Contexto = {
   hoje: string
   /** O agente lê a frase e devolve uma `Leitura`. Ele não recebe o banco nem o diário. */
   lerFrase: (texto: string) => Promise<unknown>
+  /** Um modelo olha a foto e devolve uma `vista`, ou null se não quis. Ela não é gravada em lugar nenhum daqui. */
+  lerFoto: (jpeg: string) => Promise<unknown>
 }
 
 const dela = os.$context<Contexto>().use(({ context, next }) => {
@@ -61,7 +63,7 @@ const anotar = dela
     hora: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable(),
     campos,
     nota: z.string().trim().max(500).optional(),
-    origem: z.enum(['botões', 'frase']),
+    origem: z.enum(['botões', 'frase', 'foto']),
     corrige: z.uuid().optional(),
     anulado: z.boolean().optional(),
   }))
@@ -128,6 +130,15 @@ export const rotas = {
       const { sangue, ...resto } = data.campos
       const perguntarFluxo = sangue === 'não sei'
       return { tipo: data.tipo, campos: arrumar({ ...resto, sangue: perguntarFluxo ? null : sangue }), perguntarFluxo }
+    }),
+  },
+  foto: {
+    /** JPEG em base64, já reduzido no aparelho dela. null = não deu para ler. Nada é gravado, e não ver muco vira "não sei", nunca "não". */
+    ler: dela.input(z.strictObject({ jpeg: z.base64().startsWith('/9j/').max(3_000_000) })).handler(async ({ input, context }) => {
+      const { data } = vista.safeParse(await context.lerFoto(input.jpeg))
+      if (!data?.nitida) return null
+      const { muco, cor, sangue } = data
+      return { campos: arrumar({ ...VAZIA, muco: muco ? 'sim' : 'não sei', cor }), perguntarFluxo: sangue }
     }),
   },
 }
